@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ViewtopicComponent } from './viewtopic.component';
 import { TopicService } from '../services/topic.service';
 import { ForumService } from '../services/forum.service';
@@ -205,5 +205,51 @@ describe('ViewtopicComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const pagination = compiled.querySelector('.pagelink');
     expect(pagination?.textContent).toContain('Pages');
+  });
+
+  describe('scroll on page load', () => {
+    let pageLoaded$: Subject<{ page: number; topicId: number }>;
+    let scrollSpy: jasmine.Spy;
+
+    beforeEach(() => {
+      pageLoaded$ = topicServiceSpy.pageLoaded$ as Subject<{ page: number; topicId: number }>;
+      scrollSpy = spyOn(Element.prototype, 'scrollIntoView');
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    });
+
+    it('keeps the scroll position when the same page is reloaded', fakeAsync(() => {
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+      scrollSpy.calls.reset();
+
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+
+      expect(scrollSpy).not.toHaveBeenCalled();
+    }));
+
+    it('scrolls to the requested post when loading by post_id', fakeAsync(() => {
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+      scrollSpy.calls.reset();
+
+      fixture.componentRef.setInput('post_id', 2);
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect((scrollSpy.calls.mostRecent().object as HTMLElement).id).toBe('2');
+    }));
+
+    it('scrolls to the current anchor post when a different page is loaded', fakeAsync(() => {
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+      scrollSpy.calls.reset();
+
+      pageLoaded$.next({ page: 2, topicId: 1 });
+      tick();
+
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+    }));
   });
 });

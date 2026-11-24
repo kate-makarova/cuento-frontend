@@ -218,6 +218,7 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   private currentAnchorPostId: string | null | undefined = undefined;
   private anchorScrollHandler: (() => void) | null = null;
   private anchorScrollRafId: number | null = null;
+  private lastLoadedPage: { page: number; topicId: number } | null = null;
 
   @ViewChild('mainPostForm') postForm!: PostFormComponent;
   @ViewChild('characterProfileRef') characterProfileRef?: CharacterProfileComponent;
@@ -436,8 +437,13 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
         });
       }
 
+      // A reload of the page already shown (e.g. after a WS reconnect) must keep the reader's scroll position
+      const isRefresh = !currentPostId && this.lastLoadedPage?.topicId === topicId && this.lastLoadedPage.page === pageState.page;
+      this.lastLoadedPage = pageState;
+
       // anchorScrolling fires before posts render; scroll manually after DOM update
-      const fragment = currentPostId ? String(currentPostId)
+      const fragment = isRefresh ? null
+        : currentPostId ? String(currentPostId)
         : (this.currentAnchorPostId === undefined ? this.route.snapshot.fragment : this.currentAnchorPostId);
       if (fragment) {
         setTimeout(() => {
