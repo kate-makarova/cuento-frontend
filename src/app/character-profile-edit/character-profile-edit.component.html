@@ -3,8 +3,17 @@
 } @else {
   <h1><span i18n="@@characterprofileedit.titleEdit">Edit Character Profile</span></h1>
 }
+<p class="profile-preview-toggle">
+  <button type="button" class="button" (click)="togglePreview()" [attr.aria-expanded]="previewOpen()">
+    @if (previewOpen()) {
+      <span i18n="@@characterprofileedit.hidePreview">Hide preview</span>
+    } @else {
+      <span i18n="@@characterprofileedit.showPreview">Preview</span>
+    }
+  </button>
+</p>
 <div class="formal">
-  <form class="container" (submit)="onSubmit($event)">
+  <form #profileForm class="container" (submit)="onSubmit($event)" (input)="onFormInput()" (change)="onFormInput()">
     <fieldset>
       <legend><ng-container i18n="@@characterprofileedit.characterDetails">Character Details</ng-container></legend>
       <div class="fs-box hashelp">
@@ -49,7 +58,7 @@
       @for (field of visibleFields(); track field.order) {
         <div class="fs-box hashelp">
           <p class="inputfield required">
-            <app-field-input [field]="field" [fieldValue]="getFieldValue(field.machine_field_name)"></app-field-input>
+            <app-field-input [field]="field" [fieldValue]="getFieldValue(field.machine_field_name)" [forbiddenBbTags]="forbiddenBbTags"></app-field-input>
           </p>
         </div>
       }
@@ -57,7 +66,7 @@
     <fieldset>
       <legend i18n="@@characterprofileedit.signature">Signature</legend>
       <div class="fs-box">
-        <app-bb-toolbar [textarea]="signatureField" [showSpoiler]="false" [showImageUpload]="false"></app-bb-toolbar>
+        <app-bb-toolbar [textarea]="signatureField" [showSpoiler]="false" [showImageUpload]="false" [forbiddenTags]="forbiddenBbTags"></app-bb-toolbar>
         <textarea #signatureField rows="5" style="width: 100%; box-sizing: border-box;" [ngModel]="characterSignature()" (ngModelChange)="characterSignature.set($event)" name="signature_field"></textarea>
       </div>
     </fieldset>
@@ -77,5 +86,40 @@
         }
       </button>
     </p>
+    @if (saveError(); as message) {
+      <p class="save-error" role="alert">{{ message }}</p>
+    }
   </form>
 </div>
+
+@if (previewOpen()) {
+  <aside class="profile-preview-panel" aria-labelledby="profile-preview-title">
+    <h2>
+      <span id="profile-preview-title" i18n="@@characterprofileedit.previewTitle">Preview</span>
+      <button type="button" class="profile-preview-close" (click)="togglePreview()" title="Close preview" i18n-title="@@characterprofileedit.closePreview">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </h2>
+    @if (previewFailed()) {
+      <p class="bbcode-error" i18n="@@characterprofileedit.previewFailed">The preview could not be loaded.</p>
+    }
+    @if (preview(); as profile) {
+      <div class="post">
+        <div class="container">
+          <div class="post-main">
+            <app-character-profile [previewProfile]="profile"></app-character-profile>
+          </div>
+          <div class="post-body">
+            @if (profile.signature_error; as error) {
+              <div class="bbcode-error">{{ error.message }}</div>
+            } @else if (profile.signature_html) {
+              <div class="post-signature" [innerHTML]="profile.signature_html | safeHtml"></div>
+            }
+          </div>
+        </div>
+      </div>
+    } @else if (!previewFailed()) {
+      <p class="profile-preview-loading" i18n="@@characterprofileedit.previewLoading">Loading preview…</p>
+    }
+  </aside>
+}

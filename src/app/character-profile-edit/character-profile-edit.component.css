@@ -1,0 +1,44 @@
+.profile-preview-panel {
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: 40%;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 200;
+  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
+  padding: 20px;
+  box-sizing: border-box;
+  /* Forum stylesheets can set --profile-preview-bg to match their theme. */
+  background: var(--profile-preview-bg, #fff);
+}
+
+.profile-preview-panel h2 {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.profile-preview-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.6;
+}
+
+.profile-preview-close:hover {
+  opacity: 1;
+}
+
+@media (max-width: 800px) {
+  .profile-preview-panel {
+    width: 100%;
+  }
+}
+
+.bbcode-error,
+.save-error {
+  color: #b00020;
+}

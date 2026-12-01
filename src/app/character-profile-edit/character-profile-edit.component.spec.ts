@@ -1,7 +1,11 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { CharacterProfileEditComponent } from './character-profile-edit.component';
+import { ActivatedRoute } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { CharacterProfileEditComponent, PREVIEW_DELAY_MS } from './character-profile-edit.component';
+import { ApiService } from '../services/api.service';
+import { CharacterProfile } from '../models/Character';
 
 describe('CharacterProfileEditComponent', () => {
   let component: CharacterProfileEditComponent;
@@ -21,4 +25,144 @@ describe('CharacterProfileEditComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+});
+
+describe('CharacterProfileEditComponent – live preview', () => {
+  let fixture: ComponentFixture<CharacterProfileEditComponent>;
+  let api: jasmine.SpyObj<ApiService>;
+
+  const template = {
+    fields: [{ machine_field_name: 'bio', human_field_name: 'Bio', field_type: 'text', content_field_type: 'long_text', order: 1 }],
+    blocks: [],
+    block_settings: [],
+  };
+  const savedProfile = {
+    id: 3, character_id: 7, character_name: 'Erzulie', avatar: '', is_mask: false, mask_name: null, signature: '',
+    custom_fields: { field_config: template.fields, custom_fields: { bio: { content: 'Saved bio', content_html: 'Saved bio' } } },
+  };
+
+  function previewResponse(overrides: Partial<CharacterProfile> = {}): CharacterProfile {
+    return {
+      ...savedProfile,
+      factions: [],
+      signature_html: '<i>sig</i>',
+      custom_fields: { field_config: template.fields as any, custom_fields: { bio: { content: 'x', content_html: '<b>Preview bio</b>' } } },
+      ...overrides,
+    } as CharacterProfile;
+  }
+
+  beforeEach(async () => {
+    api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post']);
+    api.get.and.callFake(((url: string) => {
+      if (url === 'template/character_profile/get') return of(template);
+      if (url.startsWith('character-profile/get/')) return of(savedProfile);
+      return of([]);
+    }) as any);
+    api.post.and.returnValue(of(previewResponse()) as any);
+
+    await TestBed.configureTestingModule({
+      imports: [CharacterProfileEditComponent, RouterTestingModule],
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: ActivatedRoute, useValue: { params: of({ id: '7' }) } },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CharacterProfileEditComponent);
+    fixture.detectChanges();
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const panel = () => el().querySelector('.profile-preview-panel');
+  const previewCalls = () => api.post.calls.all().filter(c => c.args[0] === 'character-profile/preview');
+
+  function togglePreview() {
+    (el().querySelector('.profile-preview-toggle button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  function typeInBio(value: string) {
+    const textarea = el().querySelector('textarea[name="bio"]') as HTMLTextAreaElement;
+    textarea.value = value;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  it('starts closed and opens with a preview loaded right away', fakeAsync(() => {
+    expect(panel()).toBeNull();
+
+    togglePreview();
+    tick(0);
+    fixture.detectChanges();
+
+    expect(panel()).not.toBeNull();
+    expect(previewCalls().length).toBe(1);
+    const body = previewCalls()[0].args[1];
+    expect(body.character_id).toBe(7);
+    expect(body.custom_fields.bio.content).toBe('Saved bio');
+    expect(panel()!.querySelector('#bio')!.innerHTML).toBe('<b>Preview bio</b>');
+    expect(panel()!.querySelector('.post-signature')!.innerHTML).toBe('<i>sig</i>');
+  }));
+
+  it('refreshes 3 seconds after the user stops typing', fakeAsync(() => {
+    togglePreview();
+    tick(0);
+    api.post.calls.reset();
+
+    typeInBio('first');
+    tick(2000);
+    typeInBio('second');
+    tick(PREVIEW_DELAY_MS - 1);
+    expect(previewCalls().length).toBe(0);
+
+    tick(1);
+    expect(previewCalls().length).toBe(1);
+    expect(previewCalls()[0].args[1].custom_fields.bio.content).toBe('second');
+  }));
+
+  it('stops refreshing once closed', fakeAsync(() => {
+    togglePreview();
+    tick(0);
+    togglePreview();
+    api.post.calls.reset();
+
+    expect(panel()).toBeNull();
+    typeInBio('typed while closed');
+    tick(PREVIEW_DELAY_MS);
+    expect(previewCalls().length).toBe(0);
+  }));
+
+  it('shows the signature error instead of the signature', fakeAsync(() => {
+    api.post.and.returnValue(of(previewResponse({
+      signature_html: null,
+      signature_error: { code: 'unclosed', tag: 'b', message: 'The [b] tag is never closed.' },
+    })) as any);
+
+    togglePreview();
+    tick(0);
+    fixture.detectChanges();
+
+    expect(panel()!.querySelector('.post-signature')).toBeNull();
+    expect(panel()!.querySelector('.post-body .bbcode-error')!.textContent!.trim()).toBe('The [b] tag is never closed.');
+  }));
+
+  it('shows a message when the preview request fails', fakeAsync(() => {
+    api.post.and.returnValue(throwError(() => ({ status: 500 })) as any);
+
+    togglePreview();
+    tick(0);
+    fixture.detectChanges();
+
+    expect(panel()!.querySelector('.bbcode-error')!.textContent!.trim()).toBe('The preview could not be loaded.');
+  }));
+
+  it('shows the backend message when saving is rejected', fakeAsync(() => {
+    api.post.and.returnValue(throwError(() => ({ error: { error: 'The [spoiler] tag is not allowed in profiles.' } })) as any);
+
+    (el().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(el().querySelector('.save-error')!.textContent!.trim()).toBe('The [spoiler] tag is not allowed in profiles.');
+    tick(3000);
+    discardPeriodicTasks();
+  }));
 });
