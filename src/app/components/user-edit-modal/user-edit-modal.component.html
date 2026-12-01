@@ -1,0 +1,40 @@
+<div class="modal-overlay" (click)="closed.emit()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    @if (original(); as user) {
+      <h2 i18n="@@userEditModal.title">Edit — {{ user.username }}</h2>
+      <form #editForm (submit)="submit($event)">
+        <div>
+          <label for="user-edit-username" i18n="@@userEditModal.username">Username</label>
+          <input id="user-edit-username" type="text" name="username" style="width: 100%;"
+                 [ngModel]="username()" (ngModelChange)="username.set($event)" required />
+        </div>
+        <div style="margin-top: 10px;">
+          <label i18n="@@userEditModal.avatar">Avatar</label>
+          <app-cropped-image-field [name]="'avatar'" [fieldValue]="user.avatar" [showFieldName]="false"
+                                   [width]="avatarWidth" [height]="avatarHeight" [noStretch]="avatarLess"
+                                   [uploadFn]="avatarUploadFn"></app-cropped-image-field>
+        </div>
+        <div style="margin-top: 10px;">
+          <label for="user-edit-signature" i18n="@@userEditModal.signature">Signature</label>
+          <app-bb-toolbar [textarea]="signatureField" [showImageUpload]="false"></app-bb-toolbar>
+          <textarea #signatureField id="user-edit-signature" name="signature" rows="5" style="width: 100%; box-sizing: border-box;"
+                    [ngModel]="signature()" (ngModelChange)="signature.set($event)"></textarea>
+        </div>
+        @if (error(); as message) {
+          <p class="save-error" role="alert" style="color: #b00020;">{{ message }}</p>
+        }
+        <div class="buttons" style="margin-top: 15px; text-align: right;">
+          <button type="submit" class="button" [disabled]="saving()" i18n="@@common.save">Save</button>
+          <button type="button" class="button" (click)="closed.emit()" i18n="@@common.cancel">Cancel</button>
+        </div>
+      </form>
+    } @else if (loadFailed()) {
+      <p i18n="@@userEditModal.loadFailed">The user could not be loaded.</p>
+      <div class="buttons" style="text-align: right;">
+        <button type="button" class="button" (click)="closed.emit()" i18n="@@common.cancel">Cancel</button>
+      </div>
+    } @else {
+      <p i18n="@@userEditModal.loading">Loading…</p>
+    }
+  </div>
+</div>
