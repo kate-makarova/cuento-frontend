@@ -4,7 +4,7 @@ import { shareReplay } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { FieldTemplate, Block, BlockSettingToggle, TemplateConfig } from "../models/FieldTemplate";
 import { Faction } from "../models/Faction";
-import { CharacterShort, CharacterProfile, CreateCharacterRequest, Character, CharacterListItem } from "../models/Character";
+import { CharacterShort, CharacterProfile, CharacterProfilePreviewRequest, CreateCharacterRequest, Character, CharacterListItem } from "../models/Character";
 import { ClaimAutocompleteItem } from "../models/CharacterClaim";
 
 
@@ -186,6 +186,10 @@ export class CharacterService {
 
   updateCharacterProfile(id: number, data: any) {
     return this.apiService.post(`character-profile/update/${id}`, data);
+  }
+
+  previewCharacterProfile(data: CharacterProfilePreviewRequest): Observable<CharacterProfile> {
+    return this.apiService.post<CharacterProfile>('character-profile/preview', data);
   }
 
   updateLocalProfileAvatar(profileId: number, avatar: string) {

@@ -29,6 +29,8 @@ export class BbToolbarComponent {
   @Input() npcBlockActive = false;
   @Input() hidePanelActive = false;
   @Input() showProofread = false;
+  /** Tags whose buttons are hidden, e.g. PROFILE_FORBIDDEN_BB_TAGS. */
+  @Input() forbiddenTags: readonly string[] = [];
   @Output() npcBlockClick = new EventEmitter<void>();
   @Output() hiddenMessageClick = new EventEmitter<void>();
 
@@ -96,7 +98,7 @@ export class BbToolbarComponent {
     const selected = text.substring(this.urlSelStart, this.urlSelEnd);
     const label = linkText || selected || url;
     const tag = `[url=${url}]${label}[/url]`;
-    this.textarea.value = text.substring(0, this.urlSelStart) + tag + text.substring(this.urlSelEnd);
+    this.setTextareaValue(this.textarea, text.substring(0, this.urlSelStart) + tag + text.substring(this.urlSelEnd));
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.urlSelStart + tag.length, this.urlSelStart + tag.length);
@@ -114,7 +116,7 @@ export class BbToolbarComponent {
     }
     if (!this.textarea) return;
     const text = this.textarea.value;
-    this.textarea.value = text.substring(0, this.audioInsertPos) + tag + text.substring(this.audioInsertPos);
+    this.setTextareaValue(this.textarea, text.substring(0, this.audioInsertPos) + tag + text.substring(this.audioInsertPos));
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.audioInsertPos + tag.length, this.audioInsertPos + tag.length);
@@ -130,7 +132,7 @@ export class BbToolbarComponent {
     if (!this.textarea) return;
     const text = this.textarea.value;
     const tag = `[video]${url}[/video]`;
-    this.textarea.value = text.substring(0, this.videoInsertPos) + tag + text.substring(this.videoInsertPos);
+    this.setTextareaValue(this.textarea, text.substring(0, this.videoInsertPos) + tag + text.substring(this.videoInsertPos));
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.videoInsertPos + tag.length, this.videoInsertPos + tag.length);
@@ -182,6 +184,16 @@ export class BbToolbarComponent {
     return this.editor?.activeFontFamily() ?? null;
   }
 
+  allows(tag: string): boolean {
+    return !this.forbiddenTags.includes(tag);
+  }
+
+  // Fires 'input' so ngModel bindings and form listeners see toolbar edits.
+  private setTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+    textarea.value = value;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   insertTag(tag: string) {
     if (this.editor) {
       this.insertTagWysiwyg(tag);
@@ -199,7 +211,7 @@ export class BbToolbarComponent {
     const closeTag = `[/${tagBase}]`;
 
     const selectedText = text.substring(start, end);
-    textarea.value = text.substring(0, start) + openTag + selectedText + closeTag + text.substring(end);
+    this.setTextareaValue(textarea, text.substring(0, start) + openTag + selectedText + closeTag + text.substring(end));
 
     textarea.focus();
     const newPos = start + openTag.length + selectedText.length;
@@ -287,7 +299,7 @@ export class BbToolbarComponent {
     const text = textarea.value;
     const selectedText = text.substring(this.spoilerSelStart, this.spoilerSelEnd);
     const tag = `[spoiler=${title}]${selectedText}[/spoiler]`;
-    textarea.value = text.substring(0, this.spoilerSelStart) + tag + text.substring(this.spoilerSelEnd);
+    this.setTextareaValue(textarea, text.substring(0, this.spoilerSelStart) + tag + text.substring(this.spoilerSelEnd));
     this.showSpoilerModal = false;
     textarea.focus();
     textarea.setSelectionRange(this.spoilerSelStart + tag.length, this.spoilerSelStart + tag.length);
@@ -304,7 +316,7 @@ export class BbToolbarComponent {
     const textarea = this.textarea;
     const start = textarea.selectionStart;
     const text = textarea.value;
-    textarea.value = text.substring(0, start) + bbCode + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + bbCode + text.substring(start));
     this.activeArea = null;
     textarea.focus();
     textarea.setSelectionRange(start + bbCode.length, start + bbCode.length);
@@ -321,7 +333,7 @@ export class BbToolbarComponent {
     const textarea = this.textarea;
     const start = textarea.selectionStart;
     const text = textarea.value;
-    textarea.value = text.substring(0, start) + bbCode + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + bbCode + text.substring(start));
     this.activeArea = null;
     textarea.focus();
     textarea.setSelectionRange(start + bbCode.length, start + bbCode.length);
@@ -343,7 +355,7 @@ export class BbToolbarComponent {
     const tag = thumbnailUrl
       ? `[url=${url}][img]${thumbnailUrl}[/img][/url]`
       : `[img]${url}[/img]`;
-    textarea.value = text.substring(0, start) + tag + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + tag + text.substring(start));
     textarea.focus();
     textarea.setSelectionRange(start + tag.length, start + tag.length);
   }
@@ -391,7 +403,7 @@ export class BbToolbarComponent {
     if (this.editor) {
       this.editor.setValue(result.text);
     } else if (this.textarea) {
-      this.textarea.value = result.text;
+      this.setTextareaValue(this.textarea, result.text);
     }
     this.proofreadResult.set(null);
   }
@@ -411,7 +423,7 @@ export class BbToolbarComponent {
     const start = textarea.selectionStart;
     const text = textarea.value;
     const tag = `[img]${url}[/img]`;
-    textarea.value = text.substring(0, start) + tag + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + tag + text.substring(start));
     textarea.focus();
     textarea.setSelectionRange(start + tag.length, start + tag.length);
   }

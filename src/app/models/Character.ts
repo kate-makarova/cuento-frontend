@@ -54,6 +54,22 @@ export interface CustomFieldValue {
   content: any;
   content_html: string;
   data?: any;
+  bbcode_error?: BBCodeError;
+}
+
+// Set only by the profile preview; message is already localized by the backend.
+export interface BBCodeError {
+  code: 'forbidden' | 'unclosed' | 'unexpected_close';
+  tag: string;
+  message: string;
+}
+
+export interface CharacterProfilePreviewRequest {
+  character_id: number | null;
+  mask_name: string | null;
+  avatar: string | null;
+  signature: string;
+  custom_fields: Record<string, { content: any }>;
 }
 
 export interface CustomFieldsData {
@@ -72,6 +88,7 @@ export interface CharacterProfile {
   mask_name: string | null;
   signature?: string | null;
   signature_html?: string | null;
+  signature_error?: BBCodeError;
   factions?: Faction[];
 }
 
