@@ -1,15 +1,16 @@
-import { Component, inject, Input, OnInit, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, Input, OnInit, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { UserService } from '../services/user.service';
 import { AuthService } from '../services/auth.service';
 import { FeatureService } from '../services/feature.service';
 import { CurrencyService } from '../services/currency.service';
+import { UserEditModalComponent } from '../components/user-edit-modal/user-edit-modal.component';
 
 @Component({
   selector: 'app-user-profile',
   host: { class: 'pun-page' },
   standalone: true,
-  imports: [ RouterLink],
+  imports: [ RouterLink, UserEditModalComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './user-profile.component.html',
 })
@@ -28,6 +29,12 @@ export class UserProfileComponent implements OnInit {
   activeCharacters = computed(() => (this.userProfile()?.characters ?? []).filter(c => c.character_status === 0));
   otherCharacters = computed(() => (this.userProfile()?.characters ?? []).filter(c => c.character_status !== 0));
 
+  canEditCharacterProfiles = computed(() => !!this.userProfile()?.can_edit_character_profiles);
+  canEditMasks = computed(() => !!this.userProfile()?.can_edit_masks);
+  canEditUserData = computed(() => !!this.userProfile()?.can_edit_user_data);
+  showEditUserModal = signal(false);
+  editUserId = computed(() => this.showEditUserModal() ? this.userProfile()?.user_id ?? null : null);
+
   isOwnProfile = computed(() => {
     const profile = this.userProfile();
     const current = this.currentUser();
@@ -35,6 +42,15 @@ export class UserProfileComponent implements OnInit {
   });
 
   ngOnInit() {
+    this.loadProfile();
+  }
+
+  onUserDataSaved() {
+    this.showEditUserModal.set(false);
+    this.loadProfile();
+  }
+
+  private loadProfile() {
     if (this.id) {
       this.userService.loadUserProfile(this.id).subscribe({
         next: (data) => this.userService.userProfileSignal.set(data),

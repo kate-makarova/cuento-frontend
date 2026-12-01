@@ -166,3 +166,36 @@ describe('CharacterProfileEditComponent – live preview', () => {
     discardPeriodicTasks();
   }));
 });
+
+describe('CharacterProfileEditComponent – avatar upload route', () => {
+  let api: jasmine.SpyObj<ApiService>;
+
+  async function create(isMask: boolean) {
+    api = jasmine.createSpyObj<ApiService>('ApiService', ['get', 'post']);
+    api.get.and.returnValue(of({ fields: [], blocks: [], block_settings: [] }) as any);
+    api.post.and.returnValue(of({ avatar: 'https://example.com/new.png' }) as any);
+    await TestBed.configureTestingModule({
+      imports: [CharacterProfileEditComponent, RouterTestingModule],
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: ActivatedRoute, useValue: { params: of({ id: '9' }) } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CharacterProfileEditComponent);
+    fixture.componentRef.setInput('is_mask', isMask);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('uploads mask avatars to the mask endpoint', async () => {
+    const component = await create(true);
+    component.characterProfileAvatarUploadFn!(new File(['x'], 'a.png')).subscribe();
+    expect(api.post.calls.mostRecent().args[0]).toBe('mask/9/avatar');
+  });
+
+  it('uploads character profile avatars to the profile endpoint', async () => {
+    const component = await create(false);
+    component.characterProfileAvatarUploadFn!(new File(['x'], 'a.png')).subscribe();
+    expect(api.post.calls.mostRecent().args[0]).toBe('character-profile/9/avatar');
+  });
+});

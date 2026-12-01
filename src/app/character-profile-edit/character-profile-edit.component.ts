@@ -281,7 +281,9 @@ export class CharacterProfileEditComponent implements OnInit {
 
   get characterProfileAvatarUploadFn() {
     if (this.isNewMask) return null;
-    return (file: File) => this.imageService.uploadCharacterProfileAvatar(this.characterId, file);
+    return this.is_mask
+      ? (file: File) => this.imageService.uploadMaskAvatar(this.characterId, file)
+      : (file: File) => this.imageService.uploadCharacterProfileAvatar(this.characterId, file);
   }
 
   get avatarWidth(): number { return this.boardService.board().user_avatar_width ?? 100; }
