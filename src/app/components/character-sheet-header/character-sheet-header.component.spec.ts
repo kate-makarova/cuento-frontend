@@ -23,7 +23,7 @@ describe('CharacterSheetHeaderComponent', () => {
     topic_id: 10,
     total_episodes: 5,
     claim_record: null,
-    factions: [{ id: 1, name: 'Faction A', parent_id: null, level: 0, description: null, icon: null, show_on_profile: true, characters: [], faction_status: 0, free_format_date_id: null }],
+    factions: [{ id: 1, name: 'Faction A', parent_id: null, level: 0, description: null, icon: null, show_on_profile: true, characters: [], faction_status: 0, free_format_date_id: null, character_list_order: null }],
     episodes: [],
     custom_fields: {
       custom_fields: {},
