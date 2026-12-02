@@ -11,7 +11,8 @@
       [fieldName]="field().human_field_name"
       [name]="field().machine_field_name"
       [fieldValue]="fieldValue()"
-[rows]="10">
+      [rows]="10"
+      [forbiddenTags]="forbiddenBbTags()">
     </app-long-text-field>
   }
   @case ('number') {

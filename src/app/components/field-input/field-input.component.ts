@@ -20,6 +20,7 @@ export class FieldInputComponent {
   field = input.required<FieldTemplate>();
   fieldValue = input<any>(null);
   characterIds = input<number[]>([]);
+  forbiddenBbTags = input<readonly string[]>([]);
 
   private boardService = inject(BoardService);
   readonly canUpload = computed(() => this.boardService.board().use_image_uploading === 'y');

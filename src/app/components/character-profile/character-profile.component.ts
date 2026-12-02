@@ -1,8 +1,9 @@
-import { Component, EventEmitter, inject, Input, OnInit, Output, effect, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, inject, Input, OnChanges, OnInit, Output, SimpleChanges, effect, input, ChangeDetectionStrategy } from '@angular/core';
 import { Post } from '../../models/Post';
 import { ShortTextFieldDisplayComponent } from '../short-text-field-display/short-text-field-display.component';
 import { LongTextFieldDisplayComponent } from '../long-text-field-display/long-text-field-display.component';
 import { CharacterProfile, CustomFieldsData, CustomFieldValue } from '../../models/Character';
+import { Faction } from '../../models/Faction';
 import { FormsModule } from '@angular/forms';
 import { CharacterService } from '../../services/character.service';
 import { AuthService } from '../../services/auth.service';
@@ -16,10 +17,11 @@ import { CroppedImageFieldDisplayComponent } from '../cropped-image-field-displa
   selector: 'app-character-profile',
   imports: [ ShortTextFieldDisplayComponent, LongTextFieldDisplayComponent, NumberFieldDisplayComponent, ImageFieldDisplayComponent, CroppedImageFieldDisplayComponent, FormsModule],
   templateUrl: './character-profile.component.html',
+  styleUrl: './character-profile.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
 })
-export class CharacterProfileComponent implements OnInit {
+export class CharacterProfileComponent implements OnInit, OnChanges {
   private characterService = inject(CharacterService);
   public authService = inject(AuthService);
   protected featureService = inject(FeatureService);
@@ -31,6 +33,8 @@ export class CharacterProfileComponent implements OnInit {
   showAccount = input<boolean>(true);
   @Input() compact: boolean = false;
   @Input() initialCharacterId: number | null | undefined = undefined;
+  /** Unsaved profile from the edit page preview; shown instead of a post's profile. */
+  @Input() previewProfile?: CharacterProfile;
   @Output() characterSelected = new EventEmitter<number | null>();
   @Output() guestNameChanged = new EventEmitter<string>();
   @Output() authorClicked = new EventEmitter<string>();
@@ -42,6 +46,7 @@ export class CharacterProfileComponent implements OnInit {
   displayAvatar: string = '';
   isCharacter: boolean = false;
   customFields: any[] = [];
+  factions: Faction[] = [];
 
   guestName: string = 'Guest';
 
@@ -69,9 +74,17 @@ export class CharacterProfileComponent implements OnInit {
     });
   }
 
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['previewProfile'] && this.previewProfile) {
+      this.showProfile(this.previewProfile);
+    }
+  }
+
   ngOnInit() {
     if (this.post) {
       this.initFromPost();
+    } else if (this.previewProfile) {
+      // Rendered by ngOnChanges.
     } else {
       if (this.loadProfiles && this.authService.isAuthenticated()) {
         this.characterService.loadUserCharacterProfiles();
@@ -83,17 +96,20 @@ export class CharacterProfileComponent implements OnInit {
 
   private initFromPost() {
     if (this.post!.use_character_profile && this.post!.character_profile !== null) {
-      this.isCharacter = true;
-      this.displayName = this.post!.character_profile.is_mask && this.post!.character_profile.mask_name
-        ? '🎭 ' + this.post!.character_profile.mask_name
-        : this.post!.character_profile.character_name;
-      this.displayAvatar = this.post!.character_profile.avatar;
-      this.customFields = this.processCustomFields(this.post!.character_profile.custom_fields);
+      this.showProfile(this.post!.character_profile);
     } else {
       this.isCharacter = false;
       this.displayName = this.post!.user_profile?.user_name ?? '';
       this.displayAvatar = this.post!.user_profile?.avatar ?? '';
     }
+  }
+
+  private showProfile(profile: CharacterProfile) {
+    this.isCharacter = true;
+    this.displayName = profile.is_mask && profile.mask_name ? '🎭 ' + profile.mask_name : profile.character_name;
+    this.displayAvatar = profile.avatar;
+    this.factions = profile.factions ?? [];
+    this.customFields = this.processCustomFields(profile.custom_fields);
   }
 
   private initForForm() {
@@ -179,6 +195,7 @@ export class CharacterProfileComponent implements OnInit {
         fieldMachineName: config.machine_field_name,
         fieldName: config.human_field_name,
         fieldValue: fieldValue ?? '',
+        error: customField?.bbcode_error?.message ?? null,
         type: config.content_field_type,
         showFieldName: true,
         order: config.order

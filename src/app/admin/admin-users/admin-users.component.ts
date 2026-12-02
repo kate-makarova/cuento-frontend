@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { ErrorBannerComponent } from '../../components/error-banner/error-banner.component';
+import { UserEditModalComponent } from '../../components/user-edit-modal/user-edit-modal.component';
+import { UserDataUpdate } from '../../models/User';
 
 export interface AdminUserListItem {
   id: number;
@@ -26,7 +28,7 @@ export interface Role {
   selector: 'app-admin-users',
   host: { class: 'pun-page' },
   standalone: true,
-  imports: [ RouterLink, FormsModule, ErrorBannerComponent],
+  imports: [ RouterLink, FormsModule, ErrorBannerComponent, UserEditModalComponent],
   templateUrl: './admin-users.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-users.component.css'
@@ -43,8 +45,6 @@ export class AdminUsersComponent implements OnInit {
   banReason = signal<string>('');
 
   editModalUser = signal<AdminUserListItem | null>(null);
-  editUsername = signal<string>('');
-  editAvatar = signal<string>('');
 
   absenceModalUser = signal<AdminUserListItem | null>(null);
   absenceStartDate = '';
@@ -96,8 +96,6 @@ export class AdminUsersComponent implements OnInit {
   }
 
   openEditModal(user: AdminUserListItem) {
-    this.editUsername.set(user.username);
-    this.editAvatar.set('');
     this.editModalUser.set(user);
   }
 
@@ -105,23 +103,11 @@ export class AdminUsersComponent implements OnInit {
     this.editModalUser.set(null);
   }
 
-  submitEdit() {
-    const user = this.editModalUser();
-    if (!user) return;
-    const body: { username?: string; avatar?: string } = {};
-    const username = this.editUsername().trim();
-    const avatar = this.editAvatar().trim();
-    if (username && username !== user.username) body.username = username;
-    if (avatar) body.avatar = avatar;
-    this.apiService.post(`admin/user/update/${user.id}`, body).subscribe({
-      next: () => {
-        if (body.username) {
-          this.users.update(list => list.map(u => u.id === user.id ? { ...u, username: body.username! } : u));
-        }
-        this.closeEditModal();
-      },
-      error: (err) => console.error('Failed to update user', err)
-    });
+  onUserSaved(user: AdminUserListItem, update: UserDataUpdate) {
+    if (update.username) {
+      this.users.update(list => list.map(u => u.id === user.id ? { ...u, username: update.username! } : u));
+    }
+    this.closeEditModal();
   }
 
   openAbsenceModal(user: AdminUserListItem) {

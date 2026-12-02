@@ -54,6 +54,18 @@ export interface UserProfileResponse {
   total_posts: number;
   total_general_posts: number;
   currency_amount?: number;
+  // What the viewer may edit on this profile.
+  can_edit_user_data?: boolean;
+  can_edit_masks?: boolean;
+  can_edit_character_profiles?: boolean;
+  signature?: string | null; // only sent with can_edit_user_data
+}
+
+/** Edit of another user's data; omitted fields are unchanged, a null signature clears it. */
+export interface UserDataUpdate {
+  username?: string;
+  avatar?: string;
+  signature?: string | null;
 }
 
 export interface CharacterProfileListItem {

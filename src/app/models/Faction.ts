@@ -11,6 +11,7 @@ export interface Faction {
   show_on_profile: boolean,
   faction_setting_name?: string,
   free_format_date_id: number|null,
+  character_list_order: number|null,
   characters: CharacterListItem[]
 }
 

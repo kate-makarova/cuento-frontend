@@ -227,3 +227,51 @@ describe('BbToolbarComponent – textarea mode', () => {
     expect(() => component.insertTag('b')).not.toThrow();
   });
 });
+
+describe('BbToolbarComponent – forbidden tags and input events', () => {
+  let component: BbToolbarComponent;
+  let fixture: ComponentFixture<BbToolbarComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, HttpClientTestingModule],
+      providers: [{ provide: AuthService, useValue: mockAuthService }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    component = fixture.componentInstance;
+    component.editor = null;
+  });
+
+  function buttonTitles(): string[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('span[title]') as NodeListOf<HTMLElement>).map(el => el.title);
+  }
+
+  it('shows code, video, audio and spoiler buttons by default', () => {
+    fixture.detectChanges();
+    expect(buttonTitles()).toEqual(jasmine.arrayContaining(['Code', 'Video', 'Audio', 'Spoiler']));
+  });
+
+  it('hides the buttons of forbidden tags', () => {
+    component.forbiddenTags = ['code', 'video', 'audio', 'spoiler'];
+    fixture.detectChanges();
+    const titles = buttonTitles();
+    for (const title of ['Code', 'Video', 'Audio', 'Spoiler']) {
+      expect(titles).not.toContain(title);
+    }
+    expect(titles).toContain('Bold');
+  });
+
+  it('fires an input event when it inserts a tag', () => {
+    const textarea = makeTextarea('hello', 0, 5);
+    const onInput = jasmine.createSpy('input');
+    textarea.addEventListener('input', onInput);
+    component.textarea = textarea;
+    fixture.detectChanges();
+
+    component.insertTag('b');
+
+    expect(textarea.value).toBe('[b]hello[/b]');
+    expect(onInput).toHaveBeenCalledTimes(1);
+  });
+});

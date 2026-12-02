@@ -148,6 +148,7 @@ export interface UnreadNotificationsResponse {
 export interface TopicViewersUpdateEvent {
   type: 'topic_viewers_update';
   msg_id?: number;
+  topic_id: number;
   data: UserShort[];
 }
 

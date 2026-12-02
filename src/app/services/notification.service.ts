@@ -32,8 +32,10 @@ export class NotificationService {
   private topicCreatedSubject = new Subject<TopicCreatedEvent>();
   public topicCreated$ = this.topicCreatedSubject.asObservable();
 
-  private topicViewersUpdateSubject = new Subject<TopicViewersUpdateEvent>();
-  public topicViewersUpdate$ = this.topicViewersUpdateSubject.asObservable();
+  // Kept as state, not a stream: the read-by block is re-created after the topic loads,
+  // which is usually after the server has already sent the list.
+  private topicViewersSignal = signal<TopicViewersUpdateEvent | null>(null);
+  public topicViewers = this.topicViewersSignal.asReadonly();
 
   private directMessageCreatedSubject = new Subject<DirectMessageCreatedEvent>();
   public directMessageCreated$ = this.directMessageCreatedSubject.asObservable();
@@ -530,7 +532,7 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
         }
         break;
       case 'topic_viewers_update':
-        this.topicViewersUpdateSubject.next(notification as TopicViewersUpdateEvent);
+        this.topicViewersSignal.set(notification as TopicViewersUpdateEvent);
         break;
       case 'direct_message_created':
         this.directMessageCreatedSubject.next(notification as DirectMessageCreatedEvent);

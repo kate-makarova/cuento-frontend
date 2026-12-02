@@ -28,6 +28,22 @@ export class ImageService {
     );
   }
 
+  uploadOtherUserAvatar(userId: number, file: File) {
+    const fd = new FormData();
+    fd.append('avatar', file);
+    return this.apiService.post<{ avatar: string }>(`user/${userId}/avatar`, fd).pipe(
+      map(res => ({ url: res.avatar }))
+    );
+  }
+
+  uploadMaskAvatar(maskId: number, file: File) {
+    const fd = new FormData();
+    fd.append('avatar', file);
+    return this.apiService.post<{ avatar: string }>(`mask/${maskId}/avatar`, fd).pipe(
+      map(res => ({ url: res.avatar }))
+    );
+  }
+
   uploadCharacterProfileAvatar(characterId: number, file: File) {
     const fd = new FormData();
     fd.append('avatar', file);

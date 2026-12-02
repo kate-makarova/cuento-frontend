@@ -1,5 +1,7 @@
 import { Component, computed, ElementRef, inject, OnInit, effect, Input, booleanAttribute, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, catchError, debounce, of, switchMap, timer } from 'rxjs';
 import { CharacterService } from '../services/character.service';
 import { MaskService } from '../services/mask.service';
 import { AuthService } from '../services/auth.service';
@@ -9,18 +11,26 @@ import { BbToolbarComponent } from '../components/bb-toolbar/bb-toolbar.componen
 import { FormsModule } from '@angular/forms';
 import { BoardService } from '../services/board.service';
 import { ImageService } from '../services/image.service';
-import { CharacterProfile } from '../models/Character';
+import { CharacterProfile, CharacterProfilePreviewRequest } from '../models/Character';
+import { CharacterProfileComponent } from '../components/character-profile/character-profile.component';
+import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
+import { PROFILE_FORBIDDEN_BB_TAGS } from '../utils/profile-bbcode';
+
+/** How long the preview waits after the user stops typing. */
+export const PREVIEW_DELAY_MS = 3000;
 
 @Component({
   selector: 'app-character-profile-edit',
   host: { class: 'pun-page' },
-  imports: [FieldInputComponent, CroppedImageFieldComponent, FormsModule, BbToolbarComponent],
+  imports: [FieldInputComponent, CroppedImageFieldComponent, FormsModule, BbToolbarComponent, CharacterProfileComponent, SafeHtmlPipe],
   templateUrl: './character-profile-edit.component.html',
+  styleUrl: './character-profile-edit.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true
 })
 export class CharacterProfileEditComponent implements OnInit {
   @ViewChild('signatureField') signatureField!: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('profileForm') profileForm!: ElementRef<HTMLFormElement>;
   private characterService = inject(CharacterService);
   private boardService = inject(BoardService);
   private maskService = inject(MaskService);
@@ -62,8 +72,30 @@ export class CharacterProfileEditComponent implements OnInit {
   characterSignature = signal<string>('');
   isNewMask: boolean = false;
   saveState = signal<'idle' | 'loading' | 'success' | 'error'>('idle');
+  saveError = signal<string | null>(null);
+
+  readonly forbiddenBbTags = PROFILE_FORBIDDEN_BB_TAGS;
+  previewOpen = signal(false);
+  preview = signal<CharacterProfile | null>(null);
+  previewFailed = signal(false);
+  // 'now' skips the typing delay (panel opened, block toggled).
+  private previewRequests = new Subject<'now' | 'typing'>();
 
   constructor() {
+    this.previewRequests.pipe(
+      debounce(kind => timer(kind === 'now' ? 0 : PREVIEW_DELAY_MS)),
+      switchMap(() => this.characterService.previewCharacterProfile(this.buildPreviewRequest()).pipe(
+        catchError(err => {
+          console.error('Failed to load profile preview', err);
+          return of(null);
+        })
+      )),
+      takeUntilDestroyed(),
+    ).subscribe(profile => {
+      this.previewFailed.set(profile === null);
+      if (profile) this.preview.set(profile);
+    });
+
     // Sync from character service if we are dealing with a character profile
     effect(() => {
       if (!this.is_mask && !this.isNewMask) {
@@ -126,6 +158,45 @@ export class CharacterProfileEditComponent implements OnInit {
 
   onBlockToggle(toggleName: string, blockId: string) {
     this.selectedBlocks.update(s => ({ ...s, [toggleName]: blockId }));
+    // 'now' still fires on a timer, after the toggled fields have rendered.
+    if (this.previewOpen()) this.previewRequests.next('now');
+  }
+
+  togglePreview() {
+    this.previewOpen.update(open => !open);
+    if (this.previewOpen()) this.previewRequests.next('now');
+  }
+
+  onFormInput() {
+    if (this.previewOpen()) this.previewRequests.next('typing');
+  }
+
+  private buildPreviewRequest(): CharacterProfilePreviewRequest {
+    const formData = new FormData(this.profileForm.nativeElement);
+    return {
+      character_id: this.is_mask ? null : this.characterId,
+      mask_name: this.is_mask ? this.characterName() : null,
+      avatar: formData.get('avatar') as string | null,
+      signature: this.signatureField.nativeElement.value,
+      custom_fields: this.collectCustomFields(formData),
+    };
+  }
+
+  // Reads the template's fields from the form; fields of hidden blocks are not rendered and are skipped.
+  private collectCustomFields(formData: FormData): Record<string, { content: any }> {
+    const customFields: Record<string, { content: any }> = {};
+    this.template().forEach(field => {
+      let value: any = formData.get(field.machine_field_name);
+      if (value !== null) {
+        if (field.content_field_type === 'number') {
+          value = parseInt(value, 10);
+        } else if (field.content_field_type === 'free_format_date') {
+          try { value = JSON.parse(value); } catch { value = null; }
+        }
+        customFields[field.machine_field_name] = { content: value };
+      }
+    });
+    return customFields;
   }
 
   getBlock(blockId: string) {
@@ -144,21 +215,7 @@ export class CharacterProfileEditComponent implements OnInit {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
     const formData = new FormData(form);
-
-    const customFields: { [key: string]: any } = {};
-    this.template().forEach(field => {
-      let value: any = formData.get(field.machine_field_name);
-      if (value !== null) {
-        if (field.content_field_type === 'number') {
-          value = parseInt(value, 10);
-        } else if (field.content_field_type === 'free_format_date') {
-          try { value = JSON.parse(value); } catch { value = null; }
-        }
-        customFields[field.machine_field_name] = {
-          'content': value
-        };
-      }
-    });
+    const customFields = this.collectCustomFields(formData);
 
     const avatar = formData.get('avatar') as string;
 
@@ -175,6 +232,7 @@ export class CharacterProfileEditComponent implements OnInit {
       };
 
       this.saveState.set('loading');
+      this.saveError.set(null);
       if (this.isNewMask) {
         this.maskService.createMask(payload).subscribe({
           next: () => {
@@ -185,12 +243,12 @@ export class CharacterProfileEditComponent implements OnInit {
                this.router.navigate(['/']);
             }
           },
-          error: (err: any) => { console.error('Failed to create mask', err); this.saveState.set('error'); setTimeout(() => this.saveState.set('idle'), 3000); }
+          error: (err: any) => this.onSaveError('Failed to create mask', err)
         });
       } else {
         this.maskService.updateMask(this.characterId, payload).subscribe({
           next: () => { this.saveState.set('success'); setTimeout(() => this.saveState.set('idle'), 3000); },
-          error: (err: any) => { console.error('Failed to update mask', err); this.saveState.set('error'); setTimeout(() => this.saveState.set('idle'), 3000); }
+          error: (err: any) => this.onSaveError('Failed to update mask', err)
         });
       }
     } else {
@@ -203,18 +261,29 @@ export class CharacterProfileEditComponent implements OnInit {
       };
 
       this.saveState.set('loading');
+      this.saveError.set(null);
       this.characterService.updateCharacterProfile(this.characterId, updatePayload).subscribe({
         next: () => { this.saveState.set('success'); setTimeout(() => this.saveState.set('idle'), 3000); },
-        error: (err: any) => { console.error('Failed to update character profile', err); this.saveState.set('error'); setTimeout(() => this.saveState.set('idle'), 3000); }
+        error: (err: any) => this.onSaveError('Failed to update character profile', err)
       });
     }
+  }
+
+  // Keeps the backend's message (e.g. a forbidden BBCode tag) visible until the next save.
+  private onSaveError(context: string, err: any) {
+    console.error(context, err);
+    this.saveError.set(err?.error?.error ?? null);
+    this.saveState.set('error');
+    setTimeout(() => this.saveState.set('idle'), 3000);
   }
 
   private imageService = inject(ImageService);
 
   get characterProfileAvatarUploadFn() {
     if (this.isNewMask) return null;
-    return (file: File) => this.imageService.uploadCharacterProfileAvatar(this.characterId, file);
+    return this.is_mask
+      ? (file: File) => this.imageService.uploadMaskAvatar(this.characterId, file)
+      : (file: File) => this.imageService.uploadCharacterProfileAvatar(this.characterId, file);
   }
 
   get avatarWidth(): number { return this.boardService.board().user_avatar_width ?? 100; }
