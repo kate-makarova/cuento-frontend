@@ -101,6 +101,7 @@ describe('CharacterProfileEditComponent – live preview', () => {
     expect(body.custom_fields.bio.content).toBe('Saved bio');
     expect(panel()!.querySelector('#bio')!.innerHTML).toBe('<b>Preview bio</b>');
     expect(panel()!.querySelector('.post-signature')!.innerHTML).toBe('<i>sig</i>');
+    expect(panel()!.querySelector('.post-body .post-content')!.textContent).toMatch(/^Lorem ipsum/);
   }));
 
   it('refreshes 3 seconds after the user stops typing', fakeAsync(() => {
