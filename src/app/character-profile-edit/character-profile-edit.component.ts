@@ -78,6 +78,8 @@ export class CharacterProfileEditComponent implements OnInit {
   previewOpen = signal(false);
   preview = signal<CharacterProfile | null>(null);
   previewFailed = signal(false);
+  // True from a keystroke until the preview that includes it arrives.
+  previewPending = signal(false);
   // 'now' skips the typing delay (panel opened, block toggled).
   private previewRequests = new Subject<'now' | 'typing'>();
 
@@ -92,6 +94,7 @@ export class CharacterProfileEditComponent implements OnInit {
       )),
       takeUntilDestroyed(),
     ).subscribe(profile => {
+      this.previewPending.set(false);
       this.previewFailed.set(profile === null);
       if (profile) this.preview.set(profile);
     });
@@ -168,7 +171,9 @@ export class CharacterProfileEditComponent implements OnInit {
   }
 
   onFormInput() {
-    if (this.previewOpen()) this.previewRequests.next('typing');
+    if (!this.previewOpen()) return;
+    this.previewPending.set(true);
+    this.previewRequests.next('typing');
   }
 
   private buildPreviewRequest(): CharacterProfilePreviewRequest {

@@ -16,6 +16,12 @@
   <aside class="profile-preview-panel" aria-labelledby="profile-preview-title">
     <h2>
       <span id="profile-preview-title" i18n="@@characterprofileedit.previewTitle">Preview</span>
+      @if (previewPending()) {
+        <span class="profile-preview-pending" role="status">
+          <i class="bi bi-hourglass-split"></i>
+          <span i18n="@@characterprofileedit.previewPending">Waiting for you to stop typing…</span>
+        </span>
+      }
       <button type="button" class="profile-preview-close" (click)="togglePreview()" title="Close preview" i18n-title="@@characterprofileedit.closePreview">
         <i class="bi bi-x-lg"></i>
       </button>
@@ -24,7 +30,7 @@
       <p class="bbcode-error" i18n="@@characterprofileedit.previewFailed">The preview could not be loaded.</p>
     }
     @if (preview(); as profile) {
-      <div class="post">
+      <div class="post" [class.profile-preview-stale]="previewPending()">
         <div class="container">
           <div class="post-main">
             <app-character-profile [previewProfile]="profile"></app-character-profile>

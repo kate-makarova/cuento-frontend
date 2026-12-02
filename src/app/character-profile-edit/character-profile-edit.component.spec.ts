@@ -120,6 +120,25 @@ describe('CharacterProfileEditComponent – live preview', () => {
     expect(previewCalls()[0].args[1].custom_fields.bio.content).toBe('second');
   }));
 
+  it('shows a waiting indicator until the typed text is previewed', fakeAsync(() => {
+    togglePreview();
+    tick(0);
+    fixture.detectChanges();
+    const pending = () => panel()!.querySelector('.profile-preview-pending');
+    const stale = () => panel()!.querySelector('.post.profile-preview-stale');
+    expect(pending()).toBeNull();
+
+    typeInBio('typing');
+    fixture.detectChanges();
+    expect(pending()!.textContent!.trim()).toBe('Waiting for you to stop typing…');
+    expect(stale()).not.toBeNull();
+
+    tick(PREVIEW_DELAY_MS);
+    fixture.detectChanges();
+    expect(pending()).toBeNull();
+    expect(stale()).toBeNull();
+  }));
+
   it('stops refreshing once closed', fakeAsync(() => {
     togglePreview();
     tick(0);
