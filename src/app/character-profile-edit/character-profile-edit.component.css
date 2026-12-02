@@ -1,12 +1,5 @@
 .profile-preview-panel {
-  position: fixed;
-  right: 0;
-  top: 0;
-  width: 40%;
-  height: 100vh;
-  overflow-y: auto;
-  z-index: 200;
-  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
+  margin-bottom: 20px;
   padding: 20px;
   box-sizing: border-box;
   /* Forum stylesheets can set --profile-preview-bg to match their theme. */
@@ -32,9 +25,18 @@
   opacity: 1;
 }
 
+/* On narrow screens the preview is a side panel over the form. */
 @media (max-width: 800px) {
   .profile-preview-panel {
+    position: fixed;
+    right: 0;
+    top: 0;
     width: 100%;
+    height: 100vh;
+    margin-bottom: 0;
+    overflow-y: auto;
+    z-index: 200;
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
   }
 }
 
