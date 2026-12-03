@@ -2,8 +2,6 @@
   margin-bottom: 20px;
   padding: 20px;
   box-sizing: border-box;
-  /* Forum stylesheets can set --profile-preview-bg to match their theme. */
-  background: var(--profile-preview-bg, #fff);
 }
 
 .profile-preview-panel h2 {
@@ -49,6 +47,8 @@
     overflow-y: auto;
     z-index: 200;
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
+    /* Covers the form, so it needs a background. Forum stylesheets can set --profile-preview-bg. */
+    background: var(--profile-preview-bg, #fff);
   }
 }
 
