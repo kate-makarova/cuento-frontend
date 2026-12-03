@@ -1,4 +1,4 @@
-@if (!cancel.observed) {
+@if (!initialData?.id) {
   <h1><span i18n="@@charactercreate.title">Start a new character</span></h1>
 }
 <div id="character-form" class="formal entity-form">
@@ -11,8 +11,8 @@
   }
   <form #formEl class="container" (submit)="onSubmit($event)" (input)="scheduleAutosave()">
     <fieldset>
-      <legend style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-@if (cancel.observed) {
+      <legend id="character-status-controls" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+@if (initialData?.id) {
           @if (statusActive()) {
             <button type="button" class="button btn-deactivate" [disabled]="isPending" (click)="requestDeactivate()" i18n="@@common.deactivate">Deactivate</button>
           } @else {
@@ -143,7 +143,7 @@
 
     <p class="formsubmit">
       <input type="submit" class="button submit" name="submit" value="Send" i18n-value="@@topiccreate.send" accesskey="s" [disabled]="isClaimBlocked()" />
-      @if (cancel.observed) {
+      @if (initialData?.id) {
         <button type="button" class="button" (click)="onCancel()" i18n="@@topiccreate.cancel">Cancel</button>
       } @else {
         <input type="submit" class="button preview" name="preview" value="Preview" i18n-value="@@topiccreate.preview" accesskey="p" />
