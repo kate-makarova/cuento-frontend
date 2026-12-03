@@ -45,6 +45,16 @@
     </div>
   }
 
+  @if (templateError(); as error) {
+    <div class="template-error">
+      <p i18n="@@admin.componentTemplate.compileError">This template has an error and was not saved:</p>
+      <pre>{{ error }}</pre>
+    </div>
+  }
+  @if (savedAsNewVersion()) {
+    <p class="template-notice" i18n="@@admin.componentTemplate.savedAsNewVersion">Saved as a new version. The live template stays unchanged until you publish this version.</p>
+  }
+
   <div class="editor-wrap" [class.editor-wrap--readonly]="readonly()">
     <app-html-editor
       [value]="content()"

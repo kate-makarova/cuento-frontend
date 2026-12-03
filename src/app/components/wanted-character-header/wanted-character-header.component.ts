@@ -4,11 +4,14 @@ import { WantedCharacter } from '../../models/WantedCharacter';
 import { CustomFieldsData, CustomFieldValue } from '../../models/Character';
 import { FieldTemplate } from '../../models/FieldTemplate';
 import { FieldDisplayComponent } from '../field-display/field-display.component';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
+
+export const WANTED_CHARACTER_HEADER_IMPORTS = [RouterLink, FieldDisplayComponent];
 
 @Component({
   selector: 'app-wanted-character-header',
   standalone: true,
-  imports: [ RouterLink, FieldDisplayComponent],
+  imports: WANTED_CHARACTER_HEADER_IMPORTS,
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './wanted-character-header.component.html',
 })
@@ -83,3 +86,6 @@ export class WantedCharacterHeaderComponent implements OnInit, OnChanges {
     }).sort((a, b) => a.order - b.order);
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const WANTED_CHARACTER_HEADER_OVERRIDABLE: OverridableComponent = { key: 'wanted-character-header', base: WantedCharacterHeaderComponent, imports: WANTED_CHARACTER_HEADER_IMPORTS };
