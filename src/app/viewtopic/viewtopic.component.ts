@@ -6,15 +6,15 @@ import {Router, RouterLink, ActivatedRoute} from '@angular/router';
 
 import {CharacterProfileComponent} from '../components/character-profile/character-profile.component';
 import {TopicType, TopicStatus} from '../models/Topic';
-import {EpisodeHeaderComponent} from '../components/episode-header/episode-header.component';
+import {EpisodeHeaderSlotDirective} from '../components/episode-header/episode-header-slot.directive';
 import {Post, PostReaction} from '../models/Post';
 import {Reaction} from '../models/Reaction';
 import {ApiService} from '../services/api.service';
 import {BreadcrumbItem, BreadcrumbsComponent} from '../components/breadcrumbs/breadcrumbs.component';
 import {ForumService} from '../services/forum.service';
 import {TopicReadByComponent} from '../components/topic-read-by/topic-read-by.component';
-import { CharacterSheetHeaderComponent } from '../components/character-sheet-header/character-sheet-header.component';
-import { WantedCharacterHeaderComponent } from '../components/wanted-character-header/wanted-character-header.component';
+import { CharacterSheetHeaderSlotDirective } from '../components/character-sheet-header/character-sheet-header-slot.directive';
+import { WantedCharacterHeaderSlotDirective } from '../components/wanted-character-header/wanted-character-header-slot.directive';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { RouterLinksDirective } from '../directives/router-links.directive';
 import { CodeCopyDirective } from '../directives/code-copy.directive';
@@ -47,11 +47,11 @@ function coerceToPage(value: unknown): number {
     PostFormComponent,
     RouterLink,
     CharacterProfileComponent,
-    EpisodeHeaderComponent,
+    EpisodeHeaderSlotDirective,
     BreadcrumbsComponent,
     TopicReadByComponent,
-    CharacterSheetHeaderComponent,
-    WantedCharacterHeaderComponent,
+    CharacterSheetHeaderSlotDirective,
+    WantedCharacterHeaderSlotDirective,
     SafeHtmlPipe,
     EpisodeCreateComponent,
     CharacterCreateComponent,

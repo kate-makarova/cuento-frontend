@@ -5,11 +5,12 @@ import { RouterLink } from '@angular/router';
 export interface BreadcrumbItem {
   label: string;
   link?: string;
+  queryParams?: Record<string, string>;
 }
 
 @Component({
   selector: 'app-breadcrumbs',
-  imports: [ RouterLink],
+  imports: [RouterLink],
   templateUrl: './breadcrumbs.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,

@@ -1,7 +1,7 @@
 <div id="pun" [style.display]="noWrapper() ? 'contents' : ''">
   <div [id]="pageId" class="punbb" [style.display]="noWrapper() ? 'contents' : ''">
     @if (!noWrapper()) {
-      <app-header></app-header>
+      <ng-container *ngComponentOutlet="headerComponent" />
     }
 <router-outlet />
     @if (!noWrapper()) {

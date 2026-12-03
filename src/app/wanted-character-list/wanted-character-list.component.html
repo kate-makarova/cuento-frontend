@@ -102,7 +102,7 @@
       @if (cardView()) {
         <div class="card-list">
           @for (wc of list(); track wc.id) {
-            <app-wanted-character-card
+            <ng-container appWantedCharacterCard
               [wantedCharacter]="wc"
               [expanded]="isExpanded(wc.id)"
               [canRevoke]="canRevoke(wc)"
@@ -111,7 +111,7 @@
               (collapse)="collapseCard(wc.id)"
               (claim)="claimWantedCharacter(wc)"
               (revoke)="revokeClaimRecord(wc)"
-            ></app-wanted-character-card>
+            />
           }
         </div>
       } @else {

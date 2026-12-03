@@ -5,10 +5,13 @@ import { FieldDisplayComponent } from '../field-display/field-display.component'
 import { AuthService } from '../../services/auth.service';
 import { CharacterService } from '../../services/character.service';
 import { RouterLink } from '@angular/router';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
+
+export const CHARACTER_SHEET_HEADER_IMPORTS = [FieldDisplayComponent, RouterLink];
 
 @Component({
   selector: 'app-character-sheet-header',
-  imports: [ FieldDisplayComponent, RouterLink],
+  imports: CHARACTER_SHEET_HEADER_IMPORTS,
   templateUrl: './character-sheet-header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
@@ -180,3 +183,6 @@ export class CharacterSheetHeaderComponent implements OnInit, OnChanges {
     }
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const CHARACTER_SHEET_HEADER_OVERRIDABLE: OverridableComponent = { key: 'character-sheet-header', base: CharacterSheetHeaderComponent, imports: CHARACTER_SHEET_HEADER_IMPORTS };
