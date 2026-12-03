@@ -468,11 +468,6 @@ export const routes: Routes = [
         title: 'Admin - Custom Templates'
       },
       {
-        path: 'frontend-templates/component',
-        loadComponent: () => import('./admin/admin-component-template/admin-component-template.component').then(m => m.AdminComponentTemplateComponent),
-        title: 'Admin - Component Template'
-      },
-      {
         path: 'frontend-templates/component-default',
         loadComponent: () => import('./admin/admin-component-template/admin-component-template.component').then(m => m.AdminComponentTemplateComponent),
         data: { readonly: true },

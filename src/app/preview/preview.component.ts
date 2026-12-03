@@ -5,16 +5,16 @@ import { PreviewService } from '../services/preview.service';
 import { TopicType } from '../models/Topic';
 import { TopicService } from '../services/topic.service';
 import { CharacterProfileComponent } from '../components/character-profile/character-profile.component';
-import { EpisodeHeaderComponent } from '../components/episode-header/episode-header.component';
-import { CharacterSheetHeaderComponent } from '../components/character-sheet-header/character-sheet-header.component';
-import { WantedCharacterHeaderComponent } from '../components/wanted-character-header/wanted-character-header.component';
+import { EpisodeHeaderSlotDirective } from '../components/episode-header/episode-header-slot.directive';
+import { CharacterSheetHeaderSlotDirective } from '../components/character-sheet-header/character-sheet-header-slot.directive';
+import { WantedCharacterHeaderSlotDirective } from '../components/wanted-character-header/wanted-character-header-slot.directive';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { RouterLinksDirective } from '../directives/router-links.directive';
 
 @Component({
   selector: 'app-preview',
   host: { class: 'pun-page' },
-  imports: [ CharacterProfileComponent, EpisodeHeaderComponent, CharacterSheetHeaderComponent, WantedCharacterHeaderComponent, SafeHtmlPipe, RouterLinksDirective],
+  imports: [ CharacterProfileComponent, EpisodeHeaderSlotDirective, CharacterSheetHeaderSlotDirective, WantedCharacterHeaderSlotDirective, SafeHtmlPipe, RouterLinksDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './preview.component.html',

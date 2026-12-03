@@ -14,7 +14,7 @@ import { CharacterShort, CustomFieldsData, CustomFieldValue } from '../models/Ch
 import { FieldTemplate } from '../models/FieldTemplate';
 import { FieldDisplayComponent } from '../components/field-display/field-display.component';
 import { UserInfoComponent } from '../components/user-info/user-info.component';
-import { WantedCharacterCardComponent } from '../components/wanted-character-card/wanted-character-card.component';
+import { WantedCharacterCardSlotDirective } from '../components/wanted-character-card/wanted-character-card-slot.directive';
 
 interface ProcessedField {
   fieldMachineName: string;
@@ -28,7 +28,7 @@ interface ProcessedField {
   selector: 'app-wanted-character-list',
   host: { class: 'pun-page' },
   standalone: true,
-  imports: [RouterLink, FormsModule, FieldDisplayComponent, UserInfoComponent, WantedCharacterCardComponent],
+  imports: [RouterLink, FormsModule, FieldDisplayComponent, UserInfoComponent, WantedCharacterCardSlotDirective],
   templateUrl: './wanted-character-list.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './wanted-character-list.component.css',

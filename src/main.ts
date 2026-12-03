@@ -11,6 +11,8 @@ import { PostInsertComponent } from './app/components/post-insert/post-insert.co
 import { SpoilerBoxComponent } from './app/components/spoiler-box/spoiler-box.component';
 import { QuoteBoxComponent } from './app/components/quote-box/quote-box.component';
 import { LOCALES } from './locale_config';
+import { RUNTIME_TEMPLATES, prepareRuntimeTemplates, readRuntimeTemplates } from './app/runtime-templates/runtime-templates';
+import { HEADER_OVERRIDABLE } from './app/components/header/header.component';
 
 // Explicit static imports so esbuild bundles only what's listed here.
 // The backend writes angularLocale as a string key into this map.
@@ -59,18 +61,30 @@ function registerCustomElements(appRef: ApplicationRef): void {
   customElements.define('quote-box', QuoteBoxElement);
 }
 
+async function loadLocale(): Promise<void> {
+  if (!locDef) return;
+  const angularLocaleKey = locDef.angularLocale;
+  const loader = angularLocaleKey ? ANGULAR_LOCALES[angularLocaleKey] : undefined;
+  const [translations, angularLocaleModule] = await Promise.all([
+    locDef.translations(),
+    loader?.(),
+  ]);
+  if (angularLocaleModule) registerLocaleData(angularLocaleModule.default);
+  loadTranslations(translations);
+}
+
 async function bootstrap(): Promise<void> {
-  if (locDef) {
-    const angularLocaleKey = locDef.angularLocale;
-    const loader = angularLocaleKey ? ANGULAR_LOCALES[angularLocaleKey] : undefined;
-    const [translations, angularLocaleModule] = await Promise.all([
-      locDef.translations(),
-      loader?.(),
-    ]);
-    if (angularLocaleModule) registerLocaleData(angularLocaleModule.default);
-    loadTranslations(translations);
-  }
-  await bootstrapApplication(AppComponent, appConfig).then(registerCustomElements);
+  // Custom templates resolve i18n via $localize at first render, so compiling can overlap locale loading.
+  // The header is on every page, so it compiles before the first render; the rest compile on first use.
+  const [, runtimeTemplates] = await Promise.all([
+    loadLocale(),
+    prepareRuntimeTemplates(readRuntimeTemplates(window.__cuentoRuntimeTemplates), [HEADER_OVERRIDABLE]),
+  ]);
+  const config = {
+    ...appConfig,
+    providers: [...appConfig.providers, { provide: RUNTIME_TEMPLATES, useValue: runtimeTemplates }],
+  };
+  await bootstrapApplication(AppComponent, config).then(registerCustomElements);
 }
 
 bootstrap().catch(err => console.error(err));

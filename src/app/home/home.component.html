@@ -2,10 +2,10 @@
     <div class="main-header"></div>
   @for (category of categories(); track category.id) {
     <div id="category-{{category.id}}" class="category">
-      <app-category [category]="category"></app-category>
+      <ng-container appCategory [category]="category" />
     </div>
   }
 
-    <app-footer-statistics></app-footer-statistics>
+    <ng-container *ngComponentOutlet="footerStatisticsComponent" />
     <div class="main-footer"></div>
   </div>

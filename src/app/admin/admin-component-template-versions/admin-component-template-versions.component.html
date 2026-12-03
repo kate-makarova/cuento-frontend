@@ -1,8 +1,4 @@
-<app-breadcrumbs [items]="[
-  { label: 'Admin', link: '/admin' },
-  { label: 'Custom Templates', link: '/admin/frontend-templates' },
-  { label: componentName() + ' versions' }
-]" />
+<app-breadcrumbs [items]="breadcrumbs()" />
 
 <div class="versions-container">
   <div class="versions-header">
@@ -80,7 +76,7 @@
   <div class="modal-overlay" (click)="cancelPublish()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <h2 i18n="@@admin.componentVersions.publishTitle">Publish «{{ version.name }}»?</h2>
-      <p i18n="@@admin.componentVersions.publishWarning">This will make this version active. The frontend will be rebuilt with the new template.</p>
+      <p i18n="@@admin.componentVersions.publishWarning">This will make this version live. Visitors get it on their next page load.</p>
       <div class="modal-actions">
         <button
           class="button button--confirm"
@@ -109,7 +105,7 @@
   <div class="modal-overlay" (click)="cancelUnpublish()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <h2 i18n="@@admin.componentVersions.unpublishTitle">Unpublish {{ componentName() }}?</h2>
-      <p i18n="@@admin.componentVersions.unpublishWarning">This will deactivate the custom template and revert to the default. The frontend will be rebuilt.</p>
+      <p i18n="@@admin.componentVersions.unpublishWarning">This will deactivate the custom template. Visitors get the default on their next page load.</p>
       <div class="modal-actions">
         <button
           class="button button--confirm button--confirm-danger"

@@ -13,13 +13,13 @@
     </div>
 
     @if (state()?.topic?.type === TopicType.episode && state()?.topic?.episode) {
-      <app-episode-header [episode]="state()!.topic!.episode!"></app-episode-header>
+      <ng-container appEpisodeHeader [episode]="state()!.topic!.episode!" />
     }
     @if (state()?.topic?.type === TopicType.character && state()?.topic?.character) {
-      <app-character-sheet-header [character]="state()!.topic!.character!" [context]="'topic'"></app-character-sheet-header>
+      <ng-container appCharacterSheetHeader [character]="state()!.topic!.character!" [context]="'topic'" />
     }
     @if (state()?.topic?.type === TopicType.wanted_character && state()?.topic?.wanted_character) {
-      <app-wanted-character-header [wantedCharacter]="state()!.topic!.wanted_character!"></app-wanted-character-header>
+      <ng-container appWantedCharacterHeader [wantedCharacter]="state()!.topic!.wanted_character!" />
     }
 
     @for (post of (state()?.posts ?? []); track $index; let i = $index; let isEven = $even) {
