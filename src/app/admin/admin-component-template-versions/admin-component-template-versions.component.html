@@ -1,8 +1,4 @@
-<app-breadcrumbs [items]="[
-  { label: 'Admin', link: '/admin' },
-  { label: 'Custom Templates', link: '/admin/frontend-templates' },
-  { label: componentName() + ' versions' }
-]" />
+<app-breadcrumbs [items]="breadcrumbs()" />
 
 <div class="versions-container">
   <div class="versions-header">

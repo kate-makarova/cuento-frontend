@@ -1,8 +1,4 @@
-<app-breadcrumbs [items]="[
-  { label: 'Admin', link: '/admin' },
-  { label: 'Custom Templates', link: '/admin/frontend-templates' },
-  { label: name() }
-]" />
+<app-breadcrumbs [items]="breadcrumbs()" />
 
 <div class="template-container">
   <div class="template-header">
@@ -22,11 +18,27 @@
       @if (filePath()) {
         <code class="file-path">{{ filePath() }}</code>
       }
+      @if (showStatus()) {
+        <p class="version-status">
+          @if (isPublished()) {
+            <span class="badge-published" i18n="@@admin.componentTemplate.published">Published</span>
+          } @else {
+            <span class="badge-unpublished" i18n="@@admin.componentTemplate.unpublished">Not published</span>
+          }
+        </p>
+      }
     </div>
     @if (!readonly()) {
-      <app-save-button [state]="saveState()" (clicked)="save()">
-        <span i18n="@@common.save">Save</span>
-      </app-save-button>
+      <div class="header-actions">
+        <app-save-button [state]="saveState()" [disabled]="publishState() === 'loading'" (clicked)="save()">
+          <span i18n="@@common.save">Save</span>
+        </app-save-button>
+        @if (canPublish()) {
+          <app-save-button [state]="publishState()" [disabled]="saveState() === 'loading'" (clicked)="publish()">
+            <span i18n="@@admin.componentTemplate.saveAndPublish">Save and publish</span>
+          </app-save-button>
+        }
+      </div>
     }
   </div>
 
