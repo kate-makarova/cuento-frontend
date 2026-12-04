@@ -23,6 +23,7 @@ describe('TransactionsComponent transaction labels', () => {
     tx(4, -1, 'currency_spend_auto_archiving_immunity'),
     tx(5, 1, 'currency_income_future_type'),
     tx(6, 1, null, 'legacy'),
+    tx(7, -1, 'currency_spend_post_delete'),
   ];
 
   beforeEach(async () => {
@@ -58,6 +59,7 @@ describe('TransactionsComponent transaction labels', () => {
       'Auto-archiving immunity',
       'currency_income_future_type',
       'Manual (legacy)',
+      'Deleted scene post',
     ]);
   });
 });
