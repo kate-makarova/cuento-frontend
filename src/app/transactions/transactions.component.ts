@@ -50,6 +50,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     currency_income_manual_transaction: $localize`:@@transactions.incomeType.manual:Manual income`,
     currency_spend_manual_transaction: $localize`:@@transactions.spendType.manual:Manual spend`,
     currency_spend_auto_archiving_immunity: $localize`:@@transactions.spendType.autoArchivingImmunity:Auto-archiving immunity`,
+    currency_spend_post_delete: $localize`:@@transactions.spendType.postDelete:Deleted scene post`,
   };
 
   readonly statusLabels: Record<number, string> = {
