@@ -79,7 +79,7 @@ describe('ViewtopicComponent', () => {
     postsSignal = signal(mockPosts);
     currentPageSignal = signal({ page: 1, topicId: 1 });
 
-    topicServiceSpy = jasmine.createSpyObj('TopicService', ['loadTopic', 'loadPosts', 'createPost', 'updatePost', 'updateLocalPost', 'updateTopic', 'updateLocalTopic', 'clear', 'removeLocalPost'], {
+    topicServiceSpy = jasmine.createSpyObj('TopicService', ['loadTopic', 'loadPosts', 'createPost', 'updatePost', 'updateLocalPost', 'updateTopic', 'updateLocalTopic', 'clear', 'removeLocalPost', 'deleteTopic'], {
       topic: topicSignal,
       posts: postsSignal,
       currentPage: currentPageSignal,
@@ -183,6 +183,60 @@ describe('ViewtopicComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const headerEdit = compiled.querySelector('.main-header a.topic-edit');
     expect(headerEdit?.textContent?.trim()).toContain('Edit');
+  });
+
+  describe('delete topic', () => {
+    const deleteLink = () => (fixture.nativeElement as HTMLElement).querySelector('.main-header a.topic-delete');
+    const modal = () => (fixture.nativeElement as HTMLElement).querySelector('.modal-overlay h2');
+
+    beforeEach(() => {
+      topicSignal.set({ ...mockTopic, id: 1, subforum_id: 7, can_delete: true });
+      fixture.detectChanges();
+    });
+
+    it('shows the delete link when can_delete is true', () => {
+      expect(deleteLink()?.textContent?.trim()).toBe('Delete');
+    });
+
+    it('hides the delete link when can_delete is false', () => {
+      topicSignal.set({ ...mockTopic, id: 1, can_delete: false });
+      fixture.detectChanges();
+      expect(deleteLink()).toBeNull();
+    });
+
+    it('asks for confirmation before deleting', () => {
+      (deleteLink() as HTMLElement).click();
+      fixture.detectChanges();
+      expect(modal()?.textContent).toContain('Delete topic?');
+      expect(topicServiceSpy.deleteTopic).not.toHaveBeenCalled();
+    });
+
+    it('deletes the topic and opens its subforum on confirm', () => {
+      const router = TestBed.inject(Router);
+      const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+      topicServiceSpy.deleteTopic.and.returnValue(of({ subforum_id: 7 }));
+
+      (deleteLink() as HTMLElement).click();
+      fixture.detectChanges();
+      const confirm = (fixture.nativeElement as HTMLElement).querySelector('.modal-overlay button.btn-deactivate') as HTMLElement;
+      confirm.click();
+      fixture.detectChanges();
+
+      expect(topicServiceSpy.deleteTopic).toHaveBeenCalledWith(1);
+      expect(navigate).toHaveBeenCalledWith(['/viewforum', 7]);
+      expect(modal()).toBeNull();
+    });
+
+    it('closes the dialog without deleting on cancel', () => {
+      (deleteLink() as HTMLElement).click();
+      fixture.detectChanges();
+      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('.modal-overlay button');
+      (buttons[1] as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      expect(topicServiceSpy.deleteTopic).not.toHaveBeenCalled();
+    });
   });
 
   it('should toggle edit mode for topic', () => {

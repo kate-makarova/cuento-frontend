@@ -166,6 +166,7 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   editingTopic = signal(false);
   showDeactivateModal = signal(false);
   postToDelete = signal<Post | null>(null);
+  showDeleteTopicModal = signal(false);
 
   episodeWarnings = signal<StandardWarning[]>([]);
   warningsAcknowledged = signal(false);
@@ -580,6 +581,20 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
     this.topicService.deletePost(post.id).subscribe({
       next: () => this.topicService.removeLocalPost(post.id),
       error: (err: any) => console.error('Failed to delete post', err)
+    });
+  }
+
+  requestDeleteTopic(event: Event) {
+    event.preventDefault();
+    this.showDeleteTopicModal.set(true);
+  }
+
+  confirmDeleteTopic() {
+    const topic = this.topic();
+    this.showDeleteTopicModal.set(false);
+    this.topicService.deleteTopic(topic.id).subscribe({
+      next: () => this.router.navigate(['/viewforum', topic.subforum_id]),
+      error: (err: any) => console.error('Failed to delete topic', err)
     });
   }
 
