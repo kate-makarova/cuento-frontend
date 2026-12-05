@@ -14,6 +14,9 @@
       @if (topic().can_edit && !editingTopic()) {
         <span style="font-size: 0.8em; margin-right: 10px;"><a href="#" class="topic-edit" (click)="editTopic($event)" i18n="@@viewtopic.editTopic">Edit</a></span>
       }
+      @if (topic().can_delete && !editingTopic()) {
+        <span style="font-size: 0.8em; margin-right: 10px;"><a href="#" class="topic-delete" (click)="requestDeleteTopic($event)" i18n="@@viewtopic.deleteTopic">Delete</a></span>
+      }
     </div>
   </div>
 
@@ -439,6 +442,19 @@
       <div class="buttons">
         <button type="button" class="button btn-deactivate" (click)="confirmDeletePost()" i18n="@@common.delete">Delete</button>
         <button type="button" class="button" (click)="postToDelete.set(null)" i18n="@@common.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showDeleteTopicModal()) {
+  <div class="modal-overlay">
+    <div class="modal-content">
+      <h2 i18n="@@viewtopic.deleteTopicConfirmTitle">Delete topic?</h2>
+      <p i18n="@@viewtopic.deleteTopicConfirmText">The topic and all its posts will be removed from the forum. Are you sure?</p>
+      <div class="buttons">
+        <button type="button" class="button btn-deactivate" (click)="confirmDeleteTopic()" i18n="@@common.delete">Delete</button>
+        <button type="button" class="button" (click)="showDeleteTopicModal.set(false)" i18n="@@common.cancel">Cancel</button>
       </div>
     </div>
   </div>

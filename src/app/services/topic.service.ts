@@ -197,6 +197,10 @@ export class TopicService {
     return this.apiService.post(`post/delete/${id}`, {});
   }
 
+  deleteTopic(id: number) {
+    return this.apiService.post(`topic/delete/${id}`, {});
+  }
+
   removeLocalPost(postId: number) {
     this.postsSignal.update(posts => posts.filter(p => p.id !== postId));
   }

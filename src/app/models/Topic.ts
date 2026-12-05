@@ -27,6 +27,7 @@ export interface Topic {
   is_sticky?: boolean;
   is_sticky_first_post?: boolean;
   can_edit?: boolean;
+  can_delete?: boolean;
   not_viewed?: boolean;
   permissions?: SubforumPermissions | null;
   is_subscribed?: boolean;
