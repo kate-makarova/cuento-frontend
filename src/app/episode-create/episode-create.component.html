@@ -189,6 +189,9 @@
       <input type="submit" class="button submit" name="submit" value="Send" i18n-value="@@topiccreate.send" accesskey="s" />
       @if (cancel.observed) {
         <button type="button" class="button" (click)="onCancel()" i18n="@@topiccreate.cancel">Cancel</button>
+        @if (canDelete) {
+          <button type="button" class="button btn-deactivate topic-delete" (click)="deleteTopic.emit()" i18n="@@common.delete">Delete</button>
+        }
       } @else {
         <input type="submit" class="button preview" name="preview" value="Preview" i18n-value="@@topiccreate.preview" accesskey="p" />
       }

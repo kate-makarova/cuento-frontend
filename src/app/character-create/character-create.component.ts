@@ -74,6 +74,9 @@ export class CharacterCreateComponent implements OnInit, OnDestroy {
   @Input() initialData: Character | null = null;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  /** Shown in edit mode only: lets the parent delete the topic being edited. */
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 
   subforumId: number = 0;
   factionPaths: Faction[][] = [[]]; // Start with one empty path

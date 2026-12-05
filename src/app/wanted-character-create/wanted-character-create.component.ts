@@ -99,6 +99,9 @@ export class WantedCharacterCreateComponent implements OnInit, OnDestroy {
   @Input() initialData: WantedCharacter | null = null;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  /** Shown in edit mode only: lets the parent delete the topic being edited. */
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 
   statusActive = signal(false);
   showConfirmModal = signal(false);

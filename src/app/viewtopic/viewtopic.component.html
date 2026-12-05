@@ -14,9 +14,6 @@
       @if (topic().can_edit && !editingTopic()) {
         <span style="font-size: 0.8em; margin-right: 10px;"><a href="#" class="topic-edit" (click)="editTopic($event)" i18n="@@viewtopic.editTopic">Edit</a></span>
       }
-      @if (topic().can_delete && !editingTopic()) {
-        <span style="font-size: 0.8em; margin-right: 10px;"><a href="#" class="topic-delete" (click)="requestDeleteTopic($event)" i18n="@@viewtopic.deleteTopic">Delete</a></span>
-      }
     </div>
   </div>
 
@@ -55,6 +52,9 @@
         } @else {
           <button type="button" class="button btn-deactivate" (click)="requestDeactivateTopic()" i18n="@@common.deactivate">Deactivate</button>
         }
+        @if (canDeleteTopic()) {
+          <button type="button" class="button btn-deactivate topic-delete" (click)="requestDeleteTopic()" i18n="@@common.delete">Delete</button>
+        }
         <button type="button" class="button" (click)="cancelEditTopic()" i18n="@@common.cancel">Cancel</button>
       </form>
     </div>
@@ -65,6 +65,8 @@
       <app-episode-create
         [initialData]="topic().episode"
         (formSubmit)="onUpdateEpisode($event)"
+        [canDelete]="canDeleteTopic()"
+        (deleteTopic)="requestDeleteTopic()"
         (cancel)="cancelEditTopic()">
       </app-episode-create>
     } @else if (showPostForm() || isEpisodeParticipant() || !topic().episode?.has_warnings || topic().episode?.warnings_consent || warningsAcknowledged()) {
@@ -117,6 +119,8 @@
       <app-wanted-character-create
         [initialData]="topic().wanted_character"
         (formSubmit)="onUpdateWantedCharacter($event)"
+        [canDelete]="canDeleteTopic()"
+        (deleteTopic)="requestDeleteTopic()"
         (cancel)="cancelEditTopic()">
       </app-wanted-character-create>
     } @else {
@@ -135,6 +139,9 @@
           <input type="text" name="title" [value]="topic().name" style="flex: 1; font-size: 1.2em; padding: 5px;">
           <button type="submit" class="button" i18n="@@common.save">Save</button>
           <button type="button" class="button" (click)="cancelEditTopic()" i18n="@@common.cancel">Cancel</button>
+          @if (canDeleteTopic()) {
+            <button type="button" class="button btn-deactivate topic-delete" (click)="requestDeleteTopic()" i18n="@@common.delete">Delete</button>
+          }
         </form>
       </div>
     }
@@ -145,6 +152,8 @@
       <app-character-create
         [initialData]="topic().character"
         (formSubmit)="onUpdateCharacter($event)"
+        [canDelete]="canDeleteTopic()"
+        (deleteTopic)="requestDeleteTopic()"
         (cancel)="cancelEditTopic()">
       </app-character-create>
     } @else {
