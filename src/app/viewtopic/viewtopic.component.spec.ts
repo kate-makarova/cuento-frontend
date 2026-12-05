@@ -13,6 +13,9 @@ import { CommonModule } from '@angular/common';
 import { RouterTestingModule } from '@angular/router/testing';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
+import { EpisodeCreateComponent } from '../episode-create/episode-create.component';
+import { CharacterCreateComponent } from '../character-create/character-create.component';
 
 @Component({
   selector: 'app-episode-create',
@@ -23,6 +26,8 @@ class MockEpisodeCreateComponent {
   @Input() initialData: any;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 }
 
 @Component({
@@ -34,6 +39,8 @@ class MockCharacterCreateComponent {
   @Input() initialData: any;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 }
 
 describe('ViewtopicComponent', () => {
@@ -118,7 +125,7 @@ describe('ViewtopicComponent', () => {
       ]
     })
     .overrideComponent(ViewtopicComponent, {
-      remove: { imports: [MockEpisodeCreateComponent, MockCharacterCreateComponent] },
+      remove: { imports: [EpisodeCreateComponent, CharacterCreateComponent] },
       add: { imports: [MockEpisodeCreateComponent, MockCharacterCreateComponent] }
     })
     .compileComponents();
@@ -186,26 +193,58 @@ describe('ViewtopicComponent', () => {
   });
 
   describe('delete topic', () => {
-    const deleteLink = () => (fixture.nativeElement as HTMLElement).querySelector('.main-header a.topic-delete');
-    const modal = () => (fixture.nativeElement as HTMLElement).querySelector('.modal-overlay h2');
-
-    beforeEach(() => {
-      topicSignal.set({ ...mockTopic, id: 1, subforum_id: 7, can_delete: true });
+    const root = () => fixture.nativeElement as HTMLElement;
+    const formDeleteButton = () => root().querySelector('form button.topic-delete') as HTMLElement | null;
+    const modal = () => root().querySelector('.modal-overlay h2');
+    const openEditForm = (topic: Partial<Topic>) => {
+      topicSignal.set({ ...mockTopic, id: 1, subforum_id: 7, ...topic });
       fixture.detectChanges();
+      component.editTopic(new Event('click'));
+      fixture.detectChanges();
+    };
+
+    it('has no delete link in the topic header', () => {
+      topicSignal.set({ ...mockTopic, id: 1, can_delete: true });
+      fixture.detectChanges();
+      expect(root().querySelector('.main-header .topic-delete')).toBeNull();
     });
 
-    it('shows the delete link when can_delete is true', () => {
-      expect(deleteLink()?.textContent?.trim()).toBe('Delete');
+    it('shows Delete next to Deactivate in the general topic edit form', () => {
+      openEditForm({ can_delete: true });
+      const button = formDeleteButton();
+      expect(button?.textContent?.trim()).toBe('Delete');
+      expect(button?.previousElementSibling?.textContent?.trim()).toBe('Deactivate');
     });
 
-    it('hides the delete link when can_delete is false', () => {
-      topicSignal.set({ ...mockTopic, id: 1, can_delete: false });
+    it('hides Delete in the edit form when can_delete is false', () => {
+      openEditForm({ can_delete: false });
+      expect(formDeleteButton()).toBeNull();
+    });
+
+    it('shows Delete in the lore topic edit form', () => {
+      openEditForm({ type: TopicType.lore, can_delete: true });
+      expect(formDeleteButton()?.textContent?.trim()).toBe('Delete');
+    });
+
+    it('passes canDelete to the scene edit form and opens the dialog on its deleteTopic event', () => {
+      openEditForm({ type: TopicType.episode, episode: {} as any, can_delete: true });
+      const episodeForm = fixture.debugElement.query(By.directive(MockEpisodeCreateComponent)).componentInstance as MockEpisodeCreateComponent;
+      expect(episodeForm.canDelete).toBeTrue();
+
+      episodeForm.deleteTopic.emit();
       fixture.detectChanges();
-      expect(deleteLink()).toBeNull();
+      expect(modal()?.textContent).toContain('Delete topic?');
+    });
+
+    it('passes canDelete to the character sheet edit form', () => {
+      openEditForm({ type: TopicType.character, character: {} as any, can_delete: false });
+      const characterForm = fixture.debugElement.query(By.directive(MockCharacterCreateComponent)).componentInstance as MockCharacterCreateComponent;
+      expect(characterForm.canDelete).toBeFalse();
     });
 
     it('asks for confirmation before deleting', () => {
-      (deleteLink() as HTMLElement).click();
+      openEditForm({ can_delete: true });
+      formDeleteButton()!.click();
       fixture.detectChanges();
       expect(modal()?.textContent).toContain('Delete topic?');
       expect(topicServiceSpy.deleteTopic).not.toHaveBeenCalled();
@@ -216,10 +255,10 @@ describe('ViewtopicComponent', () => {
       const navigate = spyOn(router, 'navigate').and.resolveTo(true);
       topicServiceSpy.deleteTopic.and.returnValue(of({ subforum_id: 7 }));
 
-      (deleteLink() as HTMLElement).click();
+      openEditForm({ can_delete: true });
+      formDeleteButton()!.click();
       fixture.detectChanges();
-      const confirm = (fixture.nativeElement as HTMLElement).querySelector('.modal-overlay button.btn-deactivate') as HTMLElement;
-      confirm.click();
+      (root().querySelector('.modal-overlay button.btn-deactivate') as HTMLElement).click();
       fixture.detectChanges();
 
       expect(topicServiceSpy.deleteTopic).toHaveBeenCalledWith(1);
@@ -228,10 +267,10 @@ describe('ViewtopicComponent', () => {
     });
 
     it('closes the dialog without deleting on cancel', () => {
-      (deleteLink() as HTMLElement).click();
+      openEditForm({ can_delete: true });
+      formDeleteButton()!.click();
       fixture.detectChanges();
-      const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('.modal-overlay button');
-      (buttons[1] as HTMLElement).click();
+      (root().querySelectorAll('.modal-overlay button')[1] as HTMLElement).click();
       fixture.detectChanges();
 
       expect(modal()).toBeNull();

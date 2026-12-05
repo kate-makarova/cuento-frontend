@@ -19,6 +19,9 @@
           } @else {
             <button type="button" class="button btn-activate" (click)="activate()" i18n="@@common.activate">Activate</button>
           }
+          @if (canDelete) {
+            <button type="button" class="button btn-deactivate topic-delete" (click)="deleteTopic.emit()" i18n="@@common.delete">Delete</button>
+          }
         }
       </legend>
       <div class="fs-box hashelp">
