@@ -65,6 +65,9 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
   @Input() initialData: Episode | null = null;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  /** Shown in edit mode only: lets the parent delete the topic being edited. */
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 
   showRatingHelp = signal(false);
   showRatingWarning = signal(false);

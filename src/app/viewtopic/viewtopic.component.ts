@@ -167,6 +167,7 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   showDeactivateModal = signal(false);
   postToDelete = signal<Post | null>(null);
   showDeleteTopicModal = signal(false);
+  readonly canDeleteTopic = computed(() => this.topic().can_delete ?? false);
 
   episodeWarnings = signal<StandardWarning[]>([]);
   warningsAcknowledged = signal(false);
@@ -584,8 +585,7 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
     });
   }
 
-  requestDeleteTopic(event: Event) {
-    event.preventDefault();
+  requestDeleteTopic() {
     this.showDeleteTopicModal.set(true);
   }
 
