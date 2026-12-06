@@ -1,5 +1,6 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { FreeFormatDateFieldComponent } from './free-format-date-field.component';
 import { ApiService } from '../../services/api.service';
 
@@ -57,5 +58,33 @@ describe('FreeFormatDateFieldComponent with a fixed calendar', () => {
       format_string: '{month} {year}',
       placeholders: { year: 1200, month: 'June' },
     });
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [FreeFormatDateFieldComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<app-free-format-date-field [templateId]="1" [fieldValue]="value" />`,
+})
+class OnPushHostComponent {
+  value = { format_string: '{month} {year}', placeholders: { year: 1200, month: 'June' } };
+}
+
+describe('FreeFormatDateFieldComponent inside an OnPush host', () => {
+  it('shows the stored date once the calendar arrives after the first render', async () => {
+    const response = new Subject<typeof calendar>();
+    TestBed.configureTestingModule({ providers: [{ provide: ApiService, useValue: { get: () => response } }] });
+    const fixture = TestBed.createComponent(OnPushHostComponent);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.ffd-input-number')).toBeNull();
+
+    response.next(calendar);
+    await fixture.whenStable();
+
+    const year = fixture.nativeElement.querySelector('.ffd-input-number') as HTMLInputElement;
+    expect(year).not.toBeNull();
+    expect(year.value).toBe('1200');
   });
 });

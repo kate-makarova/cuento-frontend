@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
 
@@ -35,6 +35,7 @@ type Segment =
 })
 export class FreeFormatDateFieldComponent implements OnChanges {
   private apiService = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input() fieldName: string | undefined;
   @Input() fieldValue: any = null;
@@ -157,7 +158,9 @@ export class FreeFormatDateFieldComponent implements OnChanges {
     });
   }
 
+  /** Runs after every async calendar load; marks ancestors too, so an OnPush host re-renders this field. */
   private populateFromValue(factions: FreeFormatDateTemplate[]) {
+    this.cdr.markForCheck();
     const v = this.fieldValue;
     if (!v || typeof v !== 'object') {
       this.selectedTemplate = factions[0] ?? null;
