@@ -1,5 +1,6 @@
 import {Component, computed, inject, OnInit, signal, ChangeDetectionStrategy} from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CharacterService } from '../services/character.service';
 import { FactionService } from '../services/faction.service';
@@ -17,6 +18,7 @@ import { ClaimCreateModalComponent } from '../components/claim-create-modal/clai
   host: { class: 'pun-page' },
   imports: [
     RouterLink,
+    NgTemplateOutlet,
     FormsModule,
     FactionCreateModalComponent,
     ClaimCreateModalComponent],

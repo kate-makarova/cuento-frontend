@@ -1,0 +1,79 @@
+@if (notFound()) {
+  <p class="chronology-not-found" i18n="@@chronologyTimeline.notFound">Chronology not found.</p>
+}
+
+@if (chronology(); as ch) {
+  <div class="chronology-header">
+    <h1>{{ ch.title }}</h1>
+    @if (ch.faction_id !== null) {
+      <p class="chronology-faction">
+        <a [routerLink]="['/faction', ch.faction_id]">{{ ch.faction_name }}</a>
+      </p>
+    }
+    <div class="chronology-actions">
+      <button type="button" class="button chronology-order" (click)="toggleOrder()">
+        @if (order() === 'desc') {
+          <ng-container i18n="@@chronologyTimeline.newestFirst">Newest first</ng-container>
+        } @else {
+          <ng-container i18n="@@chronologyTimeline.oldestFirst">Oldest first</ng-container>
+        }
+      </button>
+      @if (canEdit()) {
+        <button type="button" class="button chronology-add-event" (click)="openEventForm(null)" i18n="@@chronologyTimeline.addEvent">Add event</button>
+        <button type="button" class="button chronology-edit" (click)="showChronologyForm.set(true)" i18n="@@chronologyTimeline.edit">Edit chronology</button>
+        <button type="button" class="button chronology-delete" (click)="deleteChronology()" i18n="@@chronologyTimeline.delete">Delete chronology</button>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="chronology-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (isEmpty()) {
+    <p class="chronology-empty" i18n="@@chronologyTimeline.empty">No events yet.</p>
+  }
+
+  <ol class="chronology-timeline">
+    @for (event of events(); track event.id) {
+      <li class="chronology-event">
+        <div class="chronology-event-date">{{ event.date_text }}</div>
+        <div class="chronology-event-body">
+          <h2 class="chronology-event-title">
+            @if (event.topic_id !== null) {
+              <a [routerLink]="['/viewtopic', event.topic_id]">{{ event.title }}</a>
+            } @else {
+              {{ event.title }}
+            }
+          </h2>
+          @if (event.characters.length > 0) {
+            <ul class="chronology-event-characters">
+              @for (character of event.characters; track character.id) {
+                <li><a [routerLink]="['/character', character.id]">{{ character.name }}</a></li>
+              }
+            </ul>
+          }
+          <div class="chronology-event-description" appRouterLinks [innerHTML]="event.description_html | safeHtml"></div>
+          @if (canEdit()) {
+            <div class="chronology-event-actions">
+              <button type="button" class="button" (click)="openEventForm(event)" i18n="@@chronologyTimeline.editEvent">Edit</button>
+              <button type="button" class="button" (click)="deleteEvent(event)" i18n="@@chronologyTimeline.deleteEvent">Delete</button>
+            </div>
+          }
+        </div>
+      </li>
+    }
+  </ol>
+
+  @if (hasMore()) {
+    <button type="button" class="button chronology-load-more" [disabled]="loading()" (click)="loadMore()" i18n="@@chronologyTimeline.loadMore">Load more</button>
+  }
+
+  @if (eventForm(); as target) {
+    <app-chronology-event-form-modal [chronology]="ch" [event]="target.event"
+                                     (saved)="onEventSaved()" (closed)="eventForm.set(null)" />
+  }
+  @if (showChronologyForm()) {
+    <app-chronology-form-modal [chronology]="ch" (saved)="onChronologySaved()" (closed)="showChronologyForm.set(false)" />
+  }
+}
