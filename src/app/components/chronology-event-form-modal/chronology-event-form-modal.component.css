@@ -1,0 +1,50 @@
+.chronology-event-mode {
+  display: flex;
+  gap: 1.5em;
+}
+
+.chronology-picked {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+
+.chronology-picked-name {
+  font-weight: bold;
+}
+
+.chronology-hint {
+  margin: 0.25em 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.chronology-error {
+  color: #c95252;
+}
+
+.chronology-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin: 0 0 0.4em;
+  padding: 0;
+  list-style: none;
+}
+
+.chronology-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+}
+
+.chronology-chip-remove {
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}

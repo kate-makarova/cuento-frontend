@@ -1,0 +1,112 @@
+<div class="modal-overlay">
+  <div class="modal-content chronology-event-form">
+    @if (isEdit()) {
+      <h2 i18n="@@chronologyEventForm.editTitle">Edit event</h2>
+    } @else {
+      <h2 i18n="@@chronologyEventForm.addTitle">Add event</h2>
+    }
+
+    <form ngNoForm (submit)="submit($event)">
+      <div class="form-group chronology-event-mode">
+        <label>
+          <input type="radio" name="mode" value="manual" [checked]="mode() === 'manual'" (change)="setMode('manual')" />
+          <ng-container i18n="@@chronologyEventForm.modeManual">Enter by hand</ng-container>
+        </label>
+        <label>
+          <input type="radio" name="mode" value="episode" [checked]="mode() === 'episode'" (change)="setMode('episode')" />
+          <ng-container i18n="@@chronologyEventForm.modeEpisode">Link a scene</ng-container>
+        </label>
+      </div>
+
+      @if (mode() === 'episode') {
+        <div class="form-group">
+          <label for="chronology-event-episode" i18n="@@chronologyEventForm.episode">Scene</label>
+          @if (episode(); as picked) {
+            <div class="chronology-picked">
+              <span class="chronology-picked-name">{{ picked.name }}</span>
+              <button type="button" class="button" (click)="clearEpisode()" i18n="@@chronologyEventForm.changeEpisode">Change</button>
+            </div>
+          } @else {
+            <input id="chronology-event-episode" type="text" name="episodeTerm" autocomplete="off"
+                   [ngModel]="episodeTerm()" (ngModelChange)="onEpisodeTerm($event)"
+                   placeholder="Search scenes..." i18n-placeholder="@@chronologyEventForm.searchEpisodes" />
+            @if (episodeSuggestions().length > 0) {
+              <ul class="autocomplete-list">
+                @for (item of episodeSuggestions(); track item.id) {
+                  <li (click)="selectEpisode(item)">{{ item.name }}</li>
+                }
+              </ul>
+            }
+          }
+          @if (episodeProvidesAll()) {
+            <p class="chronology-hint" i18n="@@chronologyEventForm.episodeProvidesAll">The date, description and characters come from the scene.</p>
+          }
+        </div>
+      }
+
+      @if (inputs().title) {
+        <div class="form-group">
+          <label for="chronology-event-title" i18n="@@chronologyEventForm.title">Title</label>
+          <input id="chronology-event-title" type="text" name="title" maxlength="255"
+                 [ngModel]="title()" (ngModelChange)="title.set($event)" />
+        </div>
+      }
+
+      @if (inputs().date) {
+        <div class="form-group">
+          <label i18n="@@chronologyEventForm.date">Date</label>
+          @if (mode() === 'episode') {
+            <p class="chronology-hint" i18n="@@chronologyEventForm.dateNeeded">The scene has no date in this chronology's calendar, so enter it here.</p>
+          }
+          <app-free-format-date-field name="event-date" [showFieldName]="false"
+                                      [templateId]="chronology().free_format_date_id" [fieldValue]="initialDate()" />
+        </div>
+      }
+
+      @if (inputs().description) {
+        <div class="form-group">
+          <label for="chronology-event-description" i18n="@@chronologyEventForm.description">Description</label>
+          @if (mode() === 'episode') {
+            <p class="chronology-hint" i18n="@@chronologyEventForm.descriptionNeeded">The scene has no description for this chronology, so enter it here.</p>
+          }
+          <textarea id="chronology-event-description" name="description" rows="5"
+                    [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
+        </div>
+      }
+
+      @if (inputs().characters) {
+        <div class="form-group">
+          <label for="chronology-event-character" i18n="@@chronologyEventForm.characters">Characters</label>
+          <ul class="chronology-chips">
+            @for (character of characters(); track character.id) {
+              <li>
+                {{ character.name }}
+                <button type="button" class="chronology-chip-remove" (click)="removeCharacter(character.id)"
+                        aria-label="Remove" i18n-aria-label="@@chronologyEventForm.removeCharacter">×</button>
+              </li>
+            }
+          </ul>
+          <input id="chronology-event-character" type="text" name="characterTerm" autocomplete="off"
+                 [ngModel]="characterTerm()" (ngModelChange)="onCharacterTerm($event)"
+                 placeholder="Search characters..." i18n-placeholder="@@chronologyEventForm.searchCharacters" />
+          @if (characterSuggestions().length > 0) {
+            <ul class="autocomplete-list">
+              @for (character of characterSuggestions(); track character.id) {
+                <li (click)="addCharacter(character)">{{ character.name }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      @if (error()) {
+        <p class="chronology-error" role="alert">{{ error() }}</p>
+      }
+
+      <div class="buttons">
+        <button type="submit" class="button" [disabled]="!canSubmit()" i18n="@@chronologyEventForm.save">Save</button>
+        <button type="button" class="button" (click)="closed.emit()" i18n="@@chronologyEventForm.cancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>

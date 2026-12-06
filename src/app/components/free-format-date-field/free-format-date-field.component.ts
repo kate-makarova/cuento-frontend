@@ -41,6 +41,8 @@ export class FreeFormatDateFieldComponent implements OnChanges {
   @Input() showFieldName: boolean = true;
   @Input() name: string | undefined;
   @Input() characterIds: number[] = [];
+  /** Fixes the input to one calendar (free-format date setting) instead of the characters' faction calendars. */
+  @Input() templateId: number | null = null;
 
   dateTemplates: FreeFormatDateTemplate[] = [];
   selectedTemplate: FreeFormatDateTemplate | null = null;
@@ -48,7 +50,15 @@ export class FreeFormatDateFieldComponent implements OnChanges {
   values: Record<number, string | number | null> = {};
   isCustom = false;
 
+  get isFixedTemplate(): boolean {
+    return this.templateId !== null;
+  }
+
   ngOnChanges(changes: SimpleChanges) {
+    if (this.isFixedTemplate) {
+      if (changes['templateId'] || changes['fieldValue']) this.loadFixed(this.templateId!);
+      return;
+    }
     if (changes['fieldValue'] && this.fieldValue?.is_custom && !this.isCustom) {
       this.isCustom = true;
       this.loadCustom();
@@ -124,6 +134,16 @@ export class FreeFormatDateFieldComponent implements OnChanges {
         this.populateFromValue(data);
       },
       error: (err) => console.error('Failed to load free format date templates', err),
+    });
+  }
+
+  private loadFixed(id: number) {
+    this.apiService.get<FreeFormatDateTemplate>(`calendar/${id}`).subscribe({
+      next: (template) => {
+        this.dateTemplates = [template];
+        this.populateFromValue(this.dateTemplates);
+      },
+      error: (err) => console.error('Failed to load calendar', err),
     });
   }
 

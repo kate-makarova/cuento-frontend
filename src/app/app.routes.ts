@@ -207,6 +207,24 @@ export const routes: Routes = [
     data: { pageId: 'pun-character-list' }
   },
   {
+    path: 'faction/:id',
+    loadComponent: () => import('./faction-page/faction-page.component').then(m => m.FactionPageComponent),
+    title: 'Faction',
+    data: { pageId: 'pun-faction' }
+  },
+  {
+    path: 'chronologies',
+    loadComponent: () => import('./chronology-list/chronology-list.component').then(m => m.ChronologyListComponent),
+    title: 'Chronologies',
+    data: { pageId: 'pun-chronology-list' }
+  },
+  {
+    path: 'chronology/:id',
+    loadComponent: () => import('./chronology-timeline/chronology-timeline.component').then(m => m.ChronologyTimelineComponent),
+    title: 'Chronology',
+    data: { pageId: 'pun-chronology' }
+  },
+  {
     path: 'character-field-list/:field',
     component: CharacterFieldListComponent,
     title: 'Character Field List',
