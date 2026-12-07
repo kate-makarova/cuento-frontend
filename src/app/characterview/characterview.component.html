@@ -1,6 +1,7 @@
 @if (character(); as char) {
 <div id="pun-main" class="main">
   <ng-container appCharacterSheetHeader [character]="char" />
+  <app-associations-block entityType="character" [entityId]="char.id" />
 
   <div class="category">
     <div class="maintitle">

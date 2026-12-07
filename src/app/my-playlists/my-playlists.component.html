@@ -1,0 +1,59 @@
+<h1 i18n="@@myPlaylists.title">My playlists</h1>
+
+@if (error()) {
+  <p class="playlist-error" role="alert">{{ error() }}</p>
+}
+
+<form class="playlist-create" (ngSubmit)="create()">
+  <input type="text" name="name" maxlength="255" placeholder="New playlist name" i18n-placeholder="@@myPlaylists.namePlaceholder"
+    [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
+  <button type="submit" class="button" [disabled]="!canCreate()" i18n="@@myPlaylists.create">Create playlist</button>
+</form>
+
+@if (loaded() && items().length === 0) {
+  <p class="my-playlists-empty" i18n="@@myPlaylists.empty">You have no playlists yet.</p>
+}
+
+<ul class="my-playlists">
+  @for (item of items(); track item.playlist.id) {
+    <li class="my-playlist">
+      <div class="my-playlist-header">
+        <a [routerLink]="['/playlist', item.playlist.id]">{{ item.playlist.name }}</a>
+        <span class="my-playlist-count">(<ng-container i18n="@@myPlaylists.tracks">tracks</ng-container>: {{ item.playlist.entry_count }})</span>
+        <button type="button" class="button my-playlist-edit" (click)="toggleEdit(item.playlist.id)">
+          @if (editingId() === item.playlist.id) {
+            <ng-container i18n="@@myPlaylists.closeEditor">Close editor</ng-container>
+          } @else {
+            <ng-container i18n="@@myPlaylists.edit">Edit</ng-container>
+          }
+        </button>
+      </div>
+
+      @if (item.associations.length > 0) {
+        <ul class="my-playlist-associations">
+          @for (a of item.associations; track a.association.id) {
+            <li class="my-playlist-association" [class]="'association-' + a.association.status">
+              @if (a.link) {
+                <a [routerLink]="a.link">{{ a.association.entity_name }}</a>
+              } @else {
+                {{ a.association.entity_name }}
+              }
+              — <span class="association-status">{{ a.statusLabel }}</span>
+              @if (a.association.can_remove) {
+                <button type="button" class="button association-remove" (click)="removeAssociation(a.association)" title="Detach" i18n-title="@@myPlaylists.detach" aria-label="Detach" i18n-aria-label="@@myPlaylists.detach"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (editingId() === item.playlist.id) {
+        <app-playlist-editor [playlistId]="item.playlist.id" (changed)="onEditorChanged()" (deleted)="onDeleted()" />
+      }
+    </li>
+  }
+</ul>
+
+@if (hasMore()) {
+  <button type="button" class="button my-playlists-load-more" (click)="loadMore()" i18n="@@myPlaylists.loadMore">Load more</button>
+}

@@ -71,6 +71,7 @@
       </app-episode-create>
     } @else if (showPostForm() || isEpisodeParticipant() || !topic().episode?.has_warnings || topic().episode?.warnings_consent || warningsAcknowledged()) {
       <ng-container appEpisodeHeader [episode]="topic().episode" [canEdit]="topic().can_edit ?? false" (statusChanged)="onEpisodeStatusChanged($event)" />
+      <app-associations-block entityType="episode" [entityId]="topic().episode!.id" />
     }
   }
 
@@ -130,6 +131,7 @@
         [canRevoke]="canRevokeWantedCharacterClaim()"
         (claim)="claimWantedCharacter()"
         (revoke)="revokeWantedCharacterClaim()" />
+      <app-associations-block entityType="wanted_character" [entityId]="topic().wanted_character!.id" />
     }
   }
   @if(isLore()) {
@@ -158,6 +160,7 @@
       </app-character-create>
     } @else {
       <ng-container appCharacterSheetHeader [character]="topic().character" [context]="'topic'" />
+      <app-associations-block entityType="character" [entityId]="topic().character!.id" />
     }
   }
 

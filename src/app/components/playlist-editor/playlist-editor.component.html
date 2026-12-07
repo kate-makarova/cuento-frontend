@@ -1,0 +1,44 @@
+<div class="playlist-editor">
+  @if (error()) {
+    <p class="playlist-error" role="alert">{{ error() }}</p>
+  }
+
+  @if (playlist()) {
+    <form class="playlist-rename" (ngSubmit)="rename()">
+      <label>
+        <span i18n="@@playlistEditor.name">Name</span>
+        <input type="text" name="name" maxlength="255" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+      </label>
+      <button type="submit" class="button" [disabled]="busy()" i18n="@@playlistEditor.rename">Rename</button>
+      <button type="button" class="button btn-deactivate playlist-delete" [disabled]="busy()" (click)="deletePlaylist()" i18n="@@playlistEditor.delete">Delete playlist</button>
+    </form>
+
+    <ol class="playlist-editor-tracks">
+      @for (track of tracks(); track track.entry.id) {
+        <li class="playlist-editor-track">
+          @if (editingId() === track.entry.id) {
+            <input type="text" class="track-title-input" maxlength="255" placeholder="Title (optional)" i18n-placeholder="@@playlistEditor.titlePlaceholder"
+              [ngModel]="editTitle()" (ngModelChange)="editTitle.set($event)" />
+            <app-audio-source-picker class="track-edit-picker" [initialSource]="track.sourceSite" [initialUrl]="track.entry.url"
+              [actionLabel]="saveLabel" (picked)="saveEdit($event)" />
+            <button type="button" class="button" (click)="cancelEdit()" i18n="@@common.cancel">Cancel</button>
+          } @else {
+            <span class="track-label">{{ track.label }}</span>
+            <button type="button" class="button track-up" [disabled]="busy() || track.isFirst" (click)="move(track.entry, 'up')" title="Move up" i18n-title="@@playlistEditor.moveUp">↑</button>
+            <button type="button" class="button track-down" [disabled]="busy() || track.isLast" (click)="move(track.entry, 'down')" title="Move down" i18n-title="@@playlistEditor.moveDown">↓</button>
+            <button type="button" class="button track-edit" [disabled]="busy()" (click)="startEdit(track.entry)" i18n="@@playlistEditor.editTrack">Edit</button>
+            <button type="button" class="button track-delete" [disabled]="busy()" (click)="deleteTrack(track.entry)" i18n="@@playlistEditor.deleteTrack">Delete</button>
+          }
+        </li>
+      } @empty {
+        <li class="playlist-editor-empty" i18n="@@playlistEditor.noTracks">No tracks yet.</li>
+      }
+    </ol>
+
+    <div class="playlist-add-track">
+      <input type="text" name="title" class="track-title-input" maxlength="255" placeholder="Title (optional)" i18n-placeholder="@@playlistEditor.titlePlaceholder"
+        [ngModel]="newTitle()" (ngModelChange)="newTitle.set($event)" />
+      <app-audio-source-picker #addPicker class="track-add-picker" [actionLabel]="addLabel" (picked)="addTrack($event)" />
+    </div>
+  }
+</div>

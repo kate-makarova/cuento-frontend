@@ -84,6 +84,8 @@
                   }
                 } @else if (item.type === 'ai_message') {
                   <p><a routerLink="/ai-chat" (click)="onNotificationClick(item)" i18n="@@notifications.aiMessage">You have a message from AI</a></p>
+                } @else if (playlistLink(item); as link) {
+                  <p><a [routerLink]="link" (click)="onNotificationClick(item)">{{ item.message }}</a></p>
                 } @else {
                   <p>{{ item.message }}</p>
                 }

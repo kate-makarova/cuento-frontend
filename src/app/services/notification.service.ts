@@ -158,6 +158,8 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
           ...(response.system || []).map(n => ({ ...n, type: 'system' as const })),
           ...(response.absence_started || []).map(n => ({ ...n, type: 'absence_started' as const })),
           ...(response.ai_message || []).map(n => ({ ...n, type: 'ai_message' as const })),
+          ...(response.playlist_proposal || []).map(n => ({ ...n, type: 'playlist_proposal' as const })),
+          ...(response.playlist_added || []).map(n => ({ ...n, type: 'playlist_added' as const })),
         ]);
         this.gameNotificationsSignal.set([
           ...(response.game || []).map(n => ({ ...n, type: 'game' as const })),
@@ -188,7 +190,8 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
   }
 
   private isSystemGroup(n: NotificationData): boolean {
-    return n.type === 'system' || n.type === 'absence_started' || n.type === 'ai_message';
+    return n.type === 'system' || n.type === 'absence_started' || n.type === 'ai_message'
+      || n.type === 'playlist_proposal' || n.type === 'playlist_added';
   }
 
   private rebuildTriggers(response: UnreadNotificationsResponse): void {
