@@ -5,7 +5,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { AuthService } from '../../services/auth.service';
 import { signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Smile, SmileTree } from '../../models/Smile';
 
 // Minimal stubs so the component can be instantiated without a real backend.
@@ -327,6 +327,18 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     fixture.detectChanges();
   }
 
+  function spinnerShown(): boolean {
+    return el().querySelector('.uploaded-smile-loading') !== null;
+  }
+
+  /** Polls until the condition holds; image loading is a real browser event that zone stability does not track. */
+  async function waitFor(condition: () => boolean) {
+    for (let i = 0; i < 100 && !condition(); i++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      fixture.detectChanges();
+    }
+  }
+
   function errorText(): string | undefined {
     return el().querySelector('.uploaded-smile-error')?.textContent?.trim();
   }
@@ -359,13 +371,26 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     expect(el().querySelector('.uploaded-smiles')).toBeNull();
   });
 
-  it('shows a newly uploaded smile', () => {
+  it('shows a loader while uploading, then replaces it with the new smile once its image loads', async () => {
     setup(true);
-    const uploaded: Smile = { id: 8, text_form: '', url: 'https://x/new.png', category: null };
-    api.postForm.and.returnValue(of(uploaded));
+    // A 1x1 PNG, so the image really loads in the test browser.
+    const uploaded: Smile = {
+      id: 8, text_form: '', category: null,
+      url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    };
+    const response = new Subject<Smile>();
+    api.postForm.and.returnValue(response);
 
     selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
 
+    expect(spinnerShown()).toBeTrue();
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+
+    response.next(uploaded);
+    response.complete();
+    await waitFor(() => !spinnerShown());
+
+    expect(spinnerShown()).toBeFalse();
     expect(uploadedSmileUrls()).toEqual([ownSmile.url, uploaded.url]);
     expect(errorText()).toBeUndefined();
   });
@@ -397,6 +422,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
 
     expect(errorText()).toBe('Failed to upload the smile.');
+    expect(spinnerShown()).toBeFalse();
   });
 
   it('removes a smile after deleting it', () => {
