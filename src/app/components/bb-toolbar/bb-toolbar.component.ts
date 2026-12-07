@@ -13,6 +13,9 @@ import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.
 
 /** Mirrors the backend MaxUserSmileBytes limit so oversized files are rejected before uploading. */
 const MAX_SMILE_BYTES = 512 * 1024;
+/** The image host can take a moment to serve a fresh upload, so the new smile is probed this many times before being shown anyway. */
+const SMILE_LOAD_ATTEMPTS = 10;
+const SMILE_LOAD_RETRY_MS = 500;
 
 @Component({
   selector: 'app-bb-toolbar',
@@ -463,8 +466,10 @@ export class BbToolbarComponent {
     this.smileUploading.set(true);
     this.apiService.postForm<Smile>('smile/upload', formData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (smile) => {
-        this.uploadedSmiles.update(list => [...list, smile]);
-        this.smileUploading.set(false);
+        this.whenImageLoads(smile.url, SMILE_LOAD_ATTEMPTS).then(() => {
+          this.uploadedSmiles.update(list => [...list, smile]);
+          this.smileUploading.set(false);
+        });
       },
       error: (err: HttpErrorResponse) => {
         this.smileUploading.set(false);
@@ -472,6 +477,22 @@ export class BbToolbarComponent {
           ? $localize`:@@postform.smileLimitReached:You have reached the limit of uploaded smiles. Delete some to upload new ones.`
           : $localize`:@@postform.smileUploadFailed:Failed to upload the smile.`);
       },
+    });
+  }
+
+  /** Resolves once the image loads, or after the last failed attempt. */
+  private whenImageLoads(url: string, attemptsLeft: number): Promise<void> {
+    return new Promise(resolve => {
+      const probe = new Image();
+      probe.onload = () => resolve();
+      probe.onerror = () => {
+        if (attemptsLeft <= 1) {
+          resolve();
+          return;
+        }
+        setTimeout(() => this.whenImageLoads(url, attemptsLeft - 1).then(resolve), SMILE_LOAD_RETRY_MS);
+      };
+      probe.src = url;
     });
   }
 
