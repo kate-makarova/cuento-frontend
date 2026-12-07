@@ -179,6 +179,24 @@
           </div>
         </div>
       }
+      @if (canUploadSmiles()) {
+        <div class="smile-category uploaded-smiles">
+          <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
+          <div class="smile-list">
+            @for (smile of uploadedSmiles(); track smile.id) {
+              <span class="uploaded-smile">
+                <img [src]="smile.url" class="smile-icon" (click)="insertSmile(smile.url)" alt="" />
+                <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
+              </span>
+            }
+            <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
+            <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
+          </div>
+          @if (smileError()) {
+            <div class="uploaded-smile-error">{{ smileError() }}</div>
+          }
+        </div>
+      }
     </div>
   }
   @if (activeArea === 'image') {
