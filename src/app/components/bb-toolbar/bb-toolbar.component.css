@@ -120,6 +120,19 @@
   cursor: wait;
 }
 
+.uploaded-smile-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.smile-spinner {
+  display: inline-block;
+  animation: spin 0.8s linear infinite;
+}
+
 .uploaded-smile-error {
   margin-top: 4px;
   font-size: 11px;

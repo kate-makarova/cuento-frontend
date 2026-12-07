@@ -189,6 +189,9 @@
                 <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
               </span>
             }
+            @if (smileUploading()) {
+              <span class="uploaded-smile-loading" title="Uploading smile…" i18n-title="@@postform.smileUploading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
+            }
             <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
             <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
           </div>
