@@ -1,12 +1,18 @@
-import { Component, inject, Input, Output, EventEmitter, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, Input, Output, EventEmitter, signal, ChangeDetectionStrategy, DestroyRef, ElementRef, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule } from '@angular/forms';
 import { ImageUploadComponent } from '../image-upload/image-upload.component';
 import { GridBuilderComponent } from '../grid-builder/grid-builder.component';
 import { TableBuilderComponent } from '../table-builder/table-builder.component';
 import { ApiService } from '../../services/api.service';
-import { SmileCategoryWithSmiles } from '../../models/Smile';
+import { Smile, SmileCategoryWithSmiles, SmileTree } from '../../models/Smile';
+import { AuthService } from '../../services/auth.service';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
+
+/** Mirrors the backend MaxUserSmileBytes limit so oversized files are rejected before uploading. */
+const MAX_SMILE_BYTES = 512 * 1024;
 
 @Component({
   selector: 'app-bb-toolbar',
@@ -18,6 +24,8 @@ import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.
 })
 export class BbToolbarComponent {
   private apiService = inject(ApiService);
+  private authService = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
 
   @Input() textarea: HTMLTextAreaElement | null = null;
   @Input() editor: WysiwygDocEditorComponent | null = null;
@@ -49,7 +57,12 @@ export class BbToolbarComponent {
   proofreadResult = signal<{ text: string; fixes: string[] } | null>(null);
   proofreadError = signal<string | null>(null);
   smileCategories = signal<SmileCategoryWithSmiles[]>([]);
+  uploadedSmiles = signal<Smile[]>([]);
+  canUploadSmiles = this.authService.isAuthenticated;
+  smileUploading = signal(false);
+  smileError = signal<string | null>(null);
   private smilesLoaded = false;
+  @ViewChild('smileFileInput') private smileFileInput?: ElementRef<HTMLInputElement>;
 
   fonts = ['Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
   colors = ['black', 'white', 'red', 'blue', 'green', 'yellow', 'purple', 'gray', 'silver'];
@@ -74,8 +87,11 @@ export class BbToolbarComponent {
     }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
       this.smilesLoaded = true;
-      this.apiService.get<SmileCategoryWithSmiles[]>('smiles').subscribe({
-        next: (data) => this.smileCategories.set(data),
+      this.apiService.get<SmileTree>('smiles').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (data) => {
+          this.smileCategories.set(data.categories);
+          this.uploadedSmiles.set(data.uploaded);
+        },
         error: (err) => console.error('Failed to load smiles', err)
       });
     }
@@ -426,5 +442,44 @@ export class BbToolbarComponent {
     this.setTextareaValue(textarea, text.substring(0, start) + tag + text.substring(start));
     textarea.focus();
     textarea.setSelectionRange(start + tag.length, start + tag.length);
+  }
+
+  openSmileFilePicker() {
+    this.smileFileInput?.nativeElement.click();
+  }
+
+  onSmileFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > MAX_SMILE_BYTES) {
+      this.smileError.set($localize`:@@postform.smileTooLarge:Smile image must be at most 512 KB.`);
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    this.smileError.set(null);
+    this.smileUploading.set(true);
+    this.apiService.postForm<Smile>('smile/upload', formData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (smile) => {
+        this.uploadedSmiles.update(list => [...list, smile]);
+        this.smileUploading.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.smileUploading.set(false);
+        this.smileError.set(err.status === 409
+          ? $localize`:@@postform.smileLimitReached:You have reached the limit of uploaded smiles. Delete some to upload new ones.`
+          : $localize`:@@postform.smileUploadFailed:Failed to upload the smile.`);
+      },
+    });
+  }
+
+  deleteUploadedSmile(smile: Smile) {
+    this.smileError.set(null);
+    this.apiService.get(`smile/delete/${smile.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.uploadedSmiles.update(list => list.filter(s => s.id !== smile.id)),
+      error: () => this.smileError.set($localize`:@@postform.smileDeleteFailed:Failed to delete the smile.`),
+    });
   }
 }

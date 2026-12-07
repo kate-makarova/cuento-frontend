@@ -3,7 +3,10 @@ import { BbToolbarComponent } from './bb-toolbar.component';
 import { ApiService } from '../../services/api.service';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { AuthService } from '../../services/auth.service';
-import { signal } from '@angular/core';
+import { signal, computed } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
+import { Smile, SmileTree } from '../../models/Smile';
 
 // Minimal stubs so the component can be instantiated without a real backend.
 const mockAuthService = {
@@ -273,5 +276,136 @@ describe('BbToolbarComponent – forbidden tags and input events', () => {
 
     expect(textarea.value).toBe('[b]hello[/b]');
     expect(onInput).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('BbToolbarComponent – uploaded smiles', () => {
+  let fixture: ComponentFixture<BbToolbarComponent>;
+  let component: BbToolbarComponent;
+  let tree: SmileTree;
+  let api: {
+    get: jasmine.Spy;
+    postForm: jasmine.Spy;
+  };
+  const currentUser = signal<{ id: number } | null>(null);
+
+  const adminSmile: Smile = { id: 1, text_form: ':)', url: 'https://x/admin.png', category: null };
+  const ownSmile: Smile = { id: 7, text_form: '', url: 'https://x/own.png', category: null };
+
+  function setup(loggedIn: boolean) {
+    currentUser.set(loggedIn ? { id: 2 } : null);
+    tree = {
+      categories: [{ id: 1, name: 'Faces', smiles: [adminSmile] }],
+      uploaded: loggedIn ? [ownSmile] : [],
+    };
+    api.get.and.callFake((endpoint: string) => endpoint === 'smiles' ? of(tree) : of({ message: 'Smile deleted' }));
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.toggleArea('smile');
+    fixture.detectChanges();
+  }
+
+  function el(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function categoryNames(): string[] {
+    return Array.from(el().querySelectorAll('.smile-category-name')).map(n => n.textContent!.trim());
+  }
+
+  function uploadedSmileUrls(): string[] {
+    return Array.from(el().querySelectorAll('.uploaded-smile img')).map(img => (img as HTMLImageElement).getAttribute('src')!);
+  }
+
+  function selectFile(file: File) {
+    const input = el().querySelector('.uploaded-smiles input[type=file]') as HTMLInputElement;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function errorText(): string | undefined {
+    return el().querySelector('.uploaded-smile-error')?.textContent?.trim();
+  }
+
+  beforeEach(async () => {
+    api = {
+      get: jasmine.createSpy('get'),
+      postForm: jasmine.createSpy('postForm'),
+    };
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, HttpClientTestingModule],
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: AuthService, useValue: { currentUser, authToken: signal(null), isAuthenticated: computed(() => !!currentUser()?.id) } },
+      ],
+    }).compileComponents();
+  });
+
+  it('renders the uploaded smiles category last, with only the user\'s own smiles', () => {
+    setup(true);
+
+    expect(categoryNames()).toEqual(['Faces', 'Uploaded smiles']);
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('does not render the uploaded smiles category for guests', () => {
+    setup(false);
+
+    expect(categoryNames()).toEqual(['Faces']);
+    expect(el().querySelector('.uploaded-smiles')).toBeNull();
+  });
+
+  it('shows a newly uploaded smile', () => {
+    setup(true);
+    const uploaded: Smile = { id: 8, text_form: '', url: 'https://x/new.png', category: null };
+    api.postForm.and.returnValue(of(uploaded));
+
+    selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
+
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url, uploaded.url]);
+    expect(errorText()).toBeUndefined();
+  });
+
+  it('rejects a file over 512 KB without uploading it', () => {
+    setup(true);
+
+    selectFile(new File([new Uint8Array(512 * 1024 + 1)], 'big.png', { type: 'image/png' }));
+
+    expect(api.postForm).not.toHaveBeenCalled();
+    expect(errorText()).toBe('Smile image must be at most 512 KB.');
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('explains when the smile limit is reached', () => {
+    setup(true);
+    api.postForm.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
+
+    expect(errorText()).toContain('limit of uploaded smiles');
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('shows a generic error when the upload fails', () => {
+    setup(true);
+    api.postForm.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
+
+    expect(errorText()).toBe('Failed to upload the smile.');
+  });
+
+  it('removes a smile after deleting it', () => {
+    setup(true);
+
+    (el().querySelector('.uploaded-smile-delete') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(api.get).toHaveBeenCalledWith(`smile/delete/${ownSmile.id}`);
+    expect(uploadedSmileUrls()).toEqual([]);
   });
 });
