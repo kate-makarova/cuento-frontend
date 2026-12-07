@@ -12,18 +12,28 @@
   <form (ngSubmit)="save()" class="form-section">
     <div class="form-row">
       <label i18n="@@admin.workflows.eventName">Event name</label>
-      <select [ngModel]="event_name()" (ngModelChange)="event_name.set($event)" name="event_name" required>
+      <select [ngModel]="event_name()" (ngModelChange)="selectEvent($event)" name="event_name" required>
         @for (opt of eventOptions; track opt.value) {
           <option [value]="opt.value">{{ opt.label }}</option>
         }
       </select>
     </div>
 
-    @if (event_name() === 'TopicStatusChanged') {
+    @if (statusOptions(); as statuses) {
+      <div class="form-row">
+        <label i18n="@@admin.workflows.oldStatus">Old Status</label>
+        <select [ngModel]="oldStatus()" (ngModelChange)="oldStatus.set($event)" name="old_status">
+          <option [ngValue]="null" i18n="@@admin.workflows.anyStatus">Any</option>
+          @for (opt of statuses; track opt.value) {
+            <option [ngValue]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
       <div class="form-row">
         <label i18n="@@admin.workflows.newStatus">New Status</label>
-        <select [ngModel]="newStatus()" (ngModelChange)="newStatus.set($event)" name="new_status" required>
-          @for (opt of topicStatusOptions; track opt.value) {
+        <select [ngModel]="newStatus()" (ngModelChange)="newStatus.set($event)" name="new_status">
+          <option [ngValue]="null" i18n="@@admin.workflows.anyStatus">Any</option>
+          @for (opt of statuses; track opt.value) {
             <option [ngValue]="opt.value">{{ opt.label }}</option>
           }
         </select>

@@ -1,0 +1,34 @@
+@if (notFound()) {
+  <p class="playlist-not-found" i18n="@@playlist.notFound">Playlist not found.</p>
+}
+
+@if (playlist(); as p) {
+  <div class="playlist-header">
+    <h1>{{ p.name }}</h1>
+    <p class="playlist-owner">
+      <ng-container i18n="@@playlist.by">by</ng-container>
+      <a [routerLink]="['/profile', p.created_by]">{{ p.owner_name }}</a>
+    </p>
+    @if (p.can_edit && !editing()) {
+      <button type="button" class="button playlist-edit" (click)="editing.set(true)" i18n="@@playlist.edit">Edit playlist</button>
+    }
+  </div>
+
+  @if (editing()) {
+    <app-playlist-editor [playlistId]="p.id" (deleted)="onDeleted()" />
+    <button type="button" class="button playlist-edit-done" (click)="closeEditor()" i18n="@@playlist.doneEditing">Done</button>
+  } @else {
+    <ol class="playlist-tracks">
+      @for (entry of p.entries; track entry.id) {
+        <li class="playlist-track">
+          @if (entry.title) {
+            <span class="playlist-track-title">{{ entry.title }}</span>
+          }
+          <div class="playlist-track-player" [innerHTML]="entry.player_html | safeHtml"></div>
+        </li>
+      } @empty {
+        <li class="playlist-empty" i18n="@@playlist.empty">This playlist has no tracks yet.</li>
+      }
+    </ol>
+  }
+}

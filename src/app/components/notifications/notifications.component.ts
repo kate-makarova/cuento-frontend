@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NotificationService } from '../../services/notification.service';
 import { NotificationData } from '../../models/event';
+import { playlistNotificationLink } from '../../services/playlist.service';
 import { Router, RouterLink } from '@angular/router';
 import { DirectChatService } from '../../services/direct-chat.service';
 import { AuthService } from '../../services/auth.service';
@@ -13,6 +14,7 @@ import { AuthService } from '../../services/auth.service';
   standalone: true,
 })
 export class NotificationsComponent implements OnInit {
+  protected readonly playlistLink = playlistNotificationLink;
   private notificationService = inject(NotificationService);
   private directChatService = inject(DirectChatService);
   private authService = inject(AuthService);

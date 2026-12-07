@@ -435,3 +435,59 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     expect(uploadedSmileUrls()).toEqual([]);
   });
 });
+
+describe('BbToolbarComponent – audio', () => {
+  let fixture: ComponentFixture<BbToolbarComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, HttpClientTestingModule],
+      providers: [{ provide: AuthService, useValue: mockAuthService }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    fixture.componentInstance.editor = null;
+    fixture.detectChanges();
+  });
+
+  function pickAudio(source: string, url: string) {
+    const area: HTMLElement = fixture.nativeElement.querySelector('#audio-area');
+    const select = area.querySelector<HTMLSelectElement>('app-audio-source-picker select')!;
+    select.value = source;
+    select.dispatchEvent(new Event('change'));
+    const input = area.querySelector<HTMLInputElement>('app-audio-source-picker input')!;
+    input.value = url;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    area.querySelector<HTMLButtonElement>('app-audio-source-picker button')!.click();
+    fixture.detectChanges();
+  }
+
+  for (const [source, expected] of [
+    ['', '[audio]https://example.com/a.mp3[/audio]'],
+    ['soundcloud', '[audio source_site=soundcloud]https://example.com/a.mp3[/audio]'],
+  ]) {
+    it(`inserts ${expected} at the cursor through the audio picker`, () => {
+      const ta = makeTextarea('ab', 1, 1);
+      fixture.componentInstance.textarea = ta;
+      fixture.componentInstance.toggleArea('audio');
+      fixture.detectChanges();
+
+      pickAudio(source, 'https://example.com/a.mp3');
+
+      expect(ta.value).toBe(`a${expected}b`);
+      expect(fixture.nativeElement.querySelector('#audio-area')).toBeNull();
+    });
+  }
+
+  it('closes the audio area without inserting when the link is empty', () => {
+    const ta = makeTextarea('ab', 1, 1);
+    fixture.componentInstance.textarea = ta;
+    fixture.componentInstance.toggleArea('audio');
+    fixture.detectChanges();
+
+    pickAudio('', '');
+
+    expect(ta.value).toBe('ab');
+    expect(fixture.nativeElement.querySelector('#audio-area')).toBeNull();
+  });
+});
