@@ -219,6 +219,18 @@ export const routes: Routes = [
     data: { pageId: 'pun-chronology-list' }
   },
   {
+    path: 'my-playlists',
+    loadComponent: () => import('./my-playlists/my-playlists.component').then(m => m.MyPlaylistsComponent),
+    title: 'My playlists',
+    data: { pageId: 'pun-my-playlists' }
+  },
+  {
+    path: 'playlist/:id',
+    loadComponent: () => import('./playlist-page/playlist-page.component').then(m => m.PlaylistPageComponent),
+    title: 'Playlist',
+    data: { pageId: 'pun-playlist' }
+  },
+  {
     path: 'chronology/:id',
     loadComponent: () => import('./chronology-timeline/chronology-timeline.component').then(m => m.ChronologyTimelineComponent),
     title: 'Chronology',

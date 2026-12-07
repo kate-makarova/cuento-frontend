@@ -14,6 +14,7 @@ import {BreadcrumbItem, BreadcrumbsComponent} from '../components/breadcrumbs/br
 import {ForumService} from '../services/forum.service';
 import {TopicReadByComponent} from '../components/topic-read-by/topic-read-by.component';
 import { CharacterSheetHeaderSlotDirective } from '../components/character-sheet-header/character-sheet-header-slot.directive';
+import { AssociationsBlockComponent } from '../components/associations-block/associations-block.component';
 import { WantedCharacterHeaderSlotDirective } from '../components/wanted-character-header/wanted-character-header-slot.directive';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { RouterLinksDirective } from '../directives/router-links.directive';
@@ -44,6 +45,7 @@ function coerceToPage(value: unknown): number {
   selector: 'app-viewtopic',
   host: { class: 'pun-page' },
   imports: [
+    AssociationsBlockComponent,
     PostFormComponent,
     RouterLink,
     CharacterProfileComponent,

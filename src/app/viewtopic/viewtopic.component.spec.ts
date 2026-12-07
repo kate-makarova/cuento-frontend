@@ -4,6 +4,7 @@ import { TopicService } from '../services/topic.service';
 import { ForumService } from '../services/forum.service';
 import { CharacterService } from '../services/character.service';
 import { AuthService } from '../services/auth.service';
+import { PlaylistService } from '../services/playlist.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject, EMPTY } from 'rxjs';
 import { signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
@@ -114,6 +115,7 @@ describe('ViewtopicComponent', () => {
         { provide: ForumService, useValue: forumServiceSpy },
         { provide: CharacterService, useValue: characterServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
+        { provide: PlaylistService, useValue: { associations: () => of({ approved: [], pending: [], can_attach: false }) } },
         {
           provide: ActivatedRoute,
           useValue: {

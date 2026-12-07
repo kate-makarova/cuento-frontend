@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ImageUploadComponent } from '../image-upload/image-upload.component';
 import { GridBuilderComponent } from '../grid-builder/grid-builder.component';
 import { TableBuilderComponent } from '../table-builder/table-builder.component';
+import { AudioPick, AudioSourcePickerComponent } from '../audio-source-picker/audio-source-picker.component';
 import { ApiService } from '../../services/api.service';
 import { Smile, SmileCategoryWithSmiles, SmileTree } from '../../models/Smile';
 import { AuthService } from '../../services/auth.service';
@@ -20,7 +21,7 @@ const SMILE_LOAD_RETRY_MS = 500;
 @Component({
   selector: 'app-bb-toolbar',
   standalone: true,
-  imports: [FormsModule, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent],
+  imports: [FormsModule, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
   templateUrl: './bb-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './bb-toolbar.component.css',
@@ -54,7 +55,6 @@ export class BbToolbarComponent {
   private urlSelEnd = 0;
   private videoInsertPos = 0;
   private audioInsertPos = 0;
-  audioSource = '';
 
   proofreadLoading = signal(false);
   proofreadResult = signal<{ text: string; fixes: string[] } | null>(null);
@@ -123,10 +123,10 @@ export class BbToolbarComponent {
     this.textarea.setSelectionRange(this.urlSelStart + tag.length, this.urlSelStart + tag.length);
   }
 
-  insertAudio(url: string) {
+  insertAudio({ sourceSite, url }: AudioPick) {
     if (!url) { this.activeArea = null; return; }
-    const tag = this.audioSource
-      ? `[audio source_site=${this.audioSource}]${url}[/audio]`
+    const tag = sourceSite
+      ? `[audio source_site=${sourceSite}]${url}[/audio]`
       : `[audio]${url}[/audio]`;
     if (this.editor) {
       this.editor.insertBbCodeBlocks(tag);

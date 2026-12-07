@@ -1,0 +1,12 @@
+<span class="audio-source-picker">
+  <select name="audio-source" [ngModel]="source()" (ngModelChange)="source.set($event)" (mousedown)="$event.stopPropagation()">
+    <option value="">{{ directLabel }}</option>
+    <option value="soundcloud">SoundCloud</option>
+    <option value="spotify">Spotify</option>
+    <option value="archive">Archive.org</option>
+    <option value="bandcamp">Bandcamp</option>
+  </select>
+  <input type="text" name="audio-url" placeholder="https://" [ngModel]="url()" (ngModelChange)="url.set($event)"
+    (mousedown)="$event.stopPropagation()" (keydown.enter)="$event.preventDefault(); submit()" />
+  <button type="button" class="button audio-source-submit" (mousedown)="$event.preventDefault()" (click)="submit()">{{ actionLabel() }}</button>
+</span>
