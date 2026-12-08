@@ -10,6 +10,7 @@ import { createCustomElement } from '@angular/elements';
 import { PostInsertComponent } from './app/components/post-insert/post-insert.component';
 import { SpoilerBoxComponent } from './app/components/spoiler-box/spoiler-box.component';
 import { QuoteBoxComponent } from './app/components/quote-box/quote-box.component';
+import { TooltipBoxComponent } from './app/components/tooltip-box/tooltip-box.component';
 import { LOCALES } from './locale_config';
 import { RUNTIME_TEMPLATES, prepareRuntimeTemplates, readRuntimeTemplates } from './app/runtime-templates/runtime-templates';
 import { HEADER_OVERRIDABLE } from './app/components/header/header.component';
@@ -59,6 +60,9 @@ function registerCustomElements(appRef: ApplicationRef): void {
 
   const QuoteBoxElement = createCustomElement(QuoteBoxComponent, { injector: appRef.injector });
   customElements.define('quote-box', QuoteBoxElement);
+
+  const TooltipBoxElement = createCustomElement(TooltipBoxComponent, { injector: appRef.injector });
+  customElements.define('tooltip-box', TooltipBoxElement);
 }
 
 async function loadLocale(): Promise<void> {

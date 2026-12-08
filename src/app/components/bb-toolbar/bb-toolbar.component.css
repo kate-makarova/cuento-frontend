@@ -138,3 +138,37 @@
   font-size: 11px;
   color: #c33;
 }
+
+#tooltip-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+#tooltip-area input,
+#tooltip-area textarea {
+  padding: 3px 6px;
+  font: inherit;
+}
+
+#tooltip-area textarea {
+  resize: vertical;
+}
+
+.tooltip-area-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tooltip-area-hint {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+#tooltip-area button {
+  padding: 3px 10px;
+  cursor: pointer;
+}

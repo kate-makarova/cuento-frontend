@@ -7,6 +7,7 @@ import { signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
 import { Smile, SmileTree } from '../../models/Smile';
+import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
 
 // Minimal stubs so the component can be instantiated without a real backend.
 const mockAuthService = {
@@ -489,5 +490,115 @@ describe('BbToolbarComponent – audio', () => {
 
     expect(ta.value).toBe('ab');
     expect(fixture.nativeElement.querySelector('#audio-area')).toBeNull();
+  });
+});
+
+describe('BbToolbarComponent – tooltip', () => {
+  let component: BbToolbarComponent;
+  let fixture: ComponentFixture<BbToolbarComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, WysiwygDocEditorComponent, HttpClientTestingModule],
+      providers: [{ provide: AuthService, useValue: mockAuthService }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    component = fixture.componentInstance;
+    component.editor = null;
+  });
+
+  const panel = (): HTMLElement | null => fixture.nativeElement.querySelector('#tooltip-area');
+  const tooltipButton = (): HTMLElement | null => fixture.nativeElement.querySelector('span[title="Tooltip"]');
+
+  function openPanel() {
+    tooltipButton()!.click();
+    fixture.detectChanges();
+  }
+
+  function fillAndInsert(text: string, description: string) {
+    panel()!.querySelector('input')!.value = text;
+    panel()!.querySelector('textarea')!.value = description;
+    panel()!.querySelector('button')!.click();
+    fixture.detectChanges();
+  }
+
+  it('shows the tooltip button by default and hides it when the tag is forbidden', () => {
+    fixture.detectChanges();
+    expect(tooltipButton()).not.toBeNull();
+
+    component.forbiddenTags = ['tooltip'];
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(tooltipButton()).toBeNull();
+  });
+
+  it('opens the panel with the selected text as the visible text', () => {
+    component.textarea = makeTextarea('see NASA here', 4, 8);
+    fixture.detectChanges();
+    openPanel();
+
+    expect(panel()!.querySelector('input')!.value).toBe('NASA');
+    expect(panel()!.querySelector('textarea')!.value).toBe('');
+  });
+
+  it('replaces the selection with a tooltip and closes the panel', () => {
+    const textarea = makeTextarea('see NASA here', 4, 8);
+    component.textarea = textarea;
+    fixture.detectChanges();
+    openPanel();
+
+    fillAndInsert('NASA', 'Space\n[b]agency[/b]');
+
+    expect(textarea.value).toBe('see [tooltip][content]NASA[/content][description]Space\n[b]agency[/b][/description][/tooltip] here');
+    expect(panel()).toBeNull();
+  });
+
+  it('inserts nothing while the visible text or the tooltip text is empty', () => {
+    const textarea = makeTextarea('abc', 3, 3);
+    component.textarea = textarea;
+    fixture.detectChanges();
+    openPanel();
+
+    fillAndInsert('NASA', '  ');
+    fillAndInsert(' ', 'Space agency');
+
+    expect(textarea.value).toBe('abc');
+    expect(panel()).not.toBeNull();
+  });
+
+  describe('in the WYSIWYG editor', () => {
+    let editor: WysiwygDocEditorComponent;
+
+    beforeEach(() => {
+      const editorFixture = TestBed.createComponent(WysiwygDocEditorComponent);
+      editorFixture.detectChanges();
+      editor = editorFixture.componentInstance;
+      component.editor = editor;
+      fixture.detectChanges();
+    });
+
+    it('inserts a tooltip into the editor', () => {
+      openPanel();
+      fillAndInsert('NASA', 'Space agency');
+
+      expect(editor.getValue()).toBe('[tooltip][content]NASA[/content][description]Space agency[/description][/tooltip]');
+      expect(panel()).toBeNull();
+    });
+
+    it('prefills the tooltip text of the tooltip at the cursor', () => {
+      editor.activeTooltip.set('Space agency');
+      openPanel();
+
+      expect(panel()!.querySelector('textarea')!.value).toBe('Space agency');
+    });
+
+    it('highlights the button inside a tooltip', () => {
+      editor.activeFormats.set(new Set(['tooltip']));
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+
+      expect(tooltipButton()!.classList).toContain('toolbar-active');
+    });
   });
 });
