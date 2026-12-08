@@ -65,6 +65,7 @@ function coerceToPage(value: unknown): number {
     FormsModule,
     PostSidebarComponent],
   templateUrl: './viewtopic.component.html',
+  styleUrl: './viewtopic.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
 })
@@ -211,6 +212,18 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   }
 
   reactionPickerPostId = signal<number | null>(null);
+  /** "postId:reactionId" keys of the chips the current user has reacted with. */
+  ownReactionKeys = computed(() => {
+    const userId = this.authService.currentUser()?.id;
+    const keys = new Set<string>();
+    if (!userId) return keys;
+    for (const post of this.currentPagePosts()) {
+      for (const r of post.reactions ?? []) {
+        if (r.users.some(u => u.id === userId)) keys.add(`${post.id}:${r.reaction_id}`);
+      }
+    }
+    return keys;
+  });
   activeReactions = signal<Reaction[]>([]);
   isSubmitting = signal(false);
   private activeReactionsLoaded = false;
@@ -998,6 +1011,12 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
       error: (err) => console.error('Failed to add reaction', err)
     });
     this.reactionPickerPostId.set(null);
+  }
+
+  removeReaction(postId: number, reactionId: number) {
+    this.apiService.post<void>('post-reaction/delete', { post_id: postId, reaction_id: reactionId }).subscribe({
+      error: (err) => console.error('Failed to remove reaction', err)
+    });
   }
 }
 

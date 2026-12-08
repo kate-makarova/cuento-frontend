@@ -14,6 +14,7 @@ import { CommonModule } from '@angular/common';
 import { RouterTestingModule } from '@angular/router/testing';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { ApiService } from '../services/api.service';
 import { By } from '@angular/platform-browser';
 import { EpisodeCreateComponent } from '../episode-create/episode-create.component';
 import { CharacterCreateComponent } from '../character-create/character-create.component';
@@ -346,5 +347,42 @@ describe('ViewtopicComponent', () => {
 
       expect(scrollSpy).toHaveBeenCalledTimes(1);
     }));
+  });
+
+  describe('remove own reaction', () => {
+    const removeButtons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.reaction-chip')).map(
+      chip => chip.querySelector('.reaction-remove-btn') !== null
+    );
+
+    beforeEach(() => {
+      postsSignal.set([
+        mockPosts[0],
+        {
+          ...mockPosts[1],
+          reactions: [
+            { reaction_id: 3, url: 'r3.png', number: 2, users: [{ id: 1, name: 'User1' }, { id: 2, name: 'User2' }] },
+            { reaction_id: 4, url: 'r4.png', number: 1, users: [{ id: 3, name: 'User3' }] }
+          ]
+        }
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('shows the remove button only on chips the current user reacted with', () => {
+      expect(removeButtons()).toEqual([true, false]);
+    });
+
+    it('shows no remove button when signed out', () => {
+      (authServiceSpy.currentUser as unknown as WritableSignal<unknown>).set(null);
+      fixture.detectChanges();
+      expect(removeButtons()).toEqual([false, false]);
+    });
+
+    it('sends the removal for that post and reaction', () => {
+      const post = spyOn(TestBed.inject(ApiService), 'post').and.returnValue(of(undefined));
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.reaction-remove-btn')!.click();
+
+      expect(post.calls.allArgs()).toEqual([['post-reaction/delete', { post_id: 2, reaction_id: 3 }]]);
+    });
   });
 });

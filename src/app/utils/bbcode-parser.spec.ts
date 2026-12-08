@@ -234,4 +234,69 @@ describe('parseBBCode', () => {
   it('treats unmatched closing tag as escaped text', () => {
     expect(parseBBCode('text[/b]')).toBe('text[/b]');
   });
+
+  // ── Tooltip ──────────────────────────────────────────────────────────────────
+
+  describe('[tooltip]', () => {
+    const tip = (content: string, description: string) =>
+      `<tooltip-box>${content}<tooltip-text hidden="">${description}</tooltip-text></tooltip-box>`;
+    const cases: [string, string, string][] = [
+      ['content and description',
+        '[tooltip][content]NASA[/content][description]Space agency[/description][/tooltip]',
+        tip('NASA', 'Space agency')],
+      ['parts in any order',
+        '[tooltip][description]Space agency[/description][content]NASA[/content][/tooltip]',
+        tip('NASA', 'Space agency')],
+      ['b, i and u in description',
+        '[tooltip][content]x[/content][description][b]bold[/b] [i]it[/i] [u]un[/u][/description][/tooltip]',
+        tip('x', '<b>bold</b> <i>it</i> <u>un</u>')],
+      ['line breaks in description become br',
+        '[tooltip][content]x[/content][description]one\ntwo[/description][/tooltip]',
+        tip('x', 'one<br>two')],
+      ['multi-line layout leaves no stray breaks',
+        '[tooltip]\n[content]\nNASA\n[/content]\n[description]\none\ntwo\n[/description]\n[/tooltip]',
+        tip('NASA', 'one<br>two')],
+      ['other tags in description stay literal',
+        '[tooltip][content]x[/content][description][url=http://a.b]link[/url] [img]http://a.b/c.png[/img][/description][/tooltip]',
+        tip('x', '[url=http://a.b]link[/url] [img]http://a.b/c.png[/img]')],
+      ['allowed tags inside a literal tag still render',
+        '[tooltip][content]x[/content][description][color=red][b]hot[/b][/color][/description][/tooltip]',
+        tip('x', '[color=red]<b>hot</b>[/color]')],
+      ['nested tooltip in description stays literal',
+        '[tooltip][content]x[/content][description][tooltip]y[/tooltip][/description][/tooltip]',
+        tip('x', '[tooltip]y[/tooltip]')],
+      ['content renders any tag',
+        '[tooltip][content][color=red]x[/color] [url]http://a.b[/url][/content][description]d[/description][/tooltip]',
+        tip('<span style="color: red;">x</span> <a href="http://a.b">http://a.b</a>', 'd')],
+      ['text outside parts is dropped',
+        '[tooltip]stray[content]x[/content] more [description]d[/description][/tooltip]',
+        tip('x', 'd')],
+      ['unclosed description ends with its tooltip',
+        '[tooltip][content]x[/content][description]d[/tooltip]',
+        tip('x', 'd')],
+      ['no description renders content only',
+        '[tooltip][content][b]x[/b][/content][/tooltip]',
+        '<b>x</b>'],
+      ['blank description renders content only',
+        '[tooltip][content]x[/content][description] \n [/description][/tooltip]',
+        'x'],
+      ['no content renders nothing',
+        'a[tooltip][description]d[/description][/tooltip]b',
+        'ab'],
+      ['parts outside a tooltip stay literal',
+        '[content]x[/content] [description]y[/description]',
+        '[content]x[/content] [description]y[/description]'],
+      ['cyrillic text',
+        '[tooltip][content]НАСА[/content][description]Космическое агентство[/description][/tooltip]',
+        tip('НАСА', 'Космическое агентство')],
+      ['html is escaped in both parts',
+        '[tooltip][content]<script>x</script>[/content][description]"><img src=x onerror=alert(1)>[/description][/tooltip]',
+        tip('&lt;script&gt;x&lt;/script&gt;', '&quot;&gt;&lt;img src=x onerror=alert(1)&gt;')],
+    ];
+    for (const [name, input, expected] of cases) {
+      it(name, () => {
+        expect(parseBBCode(input)).toBe(expected);
+      });
+    }
+  });
 });

@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { PostCreatedEvent, TopicCreatedEvent, NotificationEvent, WebSocketEvent, TopicViewersUpdateEvent, UnreadNotificationsResponse, NotificationData, NotificationMention, NotificationReaction, NotificationDirectMessage, NotificationAiMessage, PostUpdatedEvent, DirectMessageCreatedEvent, ActiveUsersUpdateEvent, ActiveUsersActivityUpdateEvent, PanelReloadEvent, ReactionCreatedEvent, HealthUpdateEvent, UserRefreshRequiredEvent, DraftUpdatedEvent, AiMessageEvent, AiTaskDoneEvent, AiQueuePositionEvent, AiErrorEvent, PageChangedEvent, TopicFullEvent } from '../models/event';
+import { PostCreatedEvent, TopicCreatedEvent, NotificationEvent, WebSocketEvent, TopicViewersUpdateEvent, UnreadNotificationsResponse, NotificationData, NotificationMention, NotificationReaction, NotificationDirectMessage, NotificationAiMessage, PostUpdatedEvent, DirectMessageCreatedEvent, ActiveUsersUpdateEvent, ActiveUsersActivityUpdateEvent, PanelReloadEvent, ReactionCreatedEvent, ReactionDeletedEvent, HealthUpdateEvent, UserRefreshRequiredEvent, DraftUpdatedEvent, AiMessageEvent, AiTaskDoneEvent, AiQueuePositionEvent, AiErrorEvent, PageChangedEvent, TopicFullEvent } from '../models/event';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
 import { CharacterService } from './character.service';
@@ -51,6 +51,8 @@ export class NotificationService {
 
   private reactionCreatedSubject = new Subject<ReactionCreatedEvent>();
   public reactionCreated$ = this.reactionCreatedSubject.asObservable();
+  private reactionDeletedSubject = new Subject<ReactionDeletedEvent>();
+  public reactionDeleted$ = this.reactionDeletedSubject.asObservable();
 
   private topicFullSubject = new Subject<TopicFullEvent>();
   public topicFull$ = this.topicFullSubject.asObservable();
@@ -551,6 +553,9 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
         break;
       case 'reaction_created':
         this.reactionCreatedSubject.next(notification as ReactionCreatedEvent);
+        break;
+      case 'reaction_deleted':
+        this.reactionDeletedSubject.next(notification as ReactionDeletedEvent);
         break;
       case 'topic_full':
         this.topicFullSubject.next(notification as TopicFullEvent);

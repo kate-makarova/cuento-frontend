@@ -55,6 +55,11 @@ export class BbToolbarComponent {
   private urlSelEnd = 0;
   private videoInsertPos = 0;
   private audioInsertPos = 0;
+  private tooltipSelStart = 0;
+  private tooltipSelEnd = 0;
+  /** Prefill of the tooltip panel: the selected text, and the description of the tooltip at the cursor. */
+  tooltipText = signal('');
+  tooltipDescription = signal('');
 
   proofreadLoading = signal(false);
   proofreadResult = signal<{ text: string; fixes: string[] } | null>(null);
@@ -87,6 +92,9 @@ export class BbToolbarComponent {
     }
     if (this.activeArea === 'audio' && !this.editor && this.textarea) {
       this.audioInsertPos = this.textarea.selectionStart;
+    }
+    if (this.activeArea === 'tooltip') {
+      this.prefillTooltip();
     }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
       this.smilesLoaded = true;
@@ -121,6 +129,35 @@ export class BbToolbarComponent {
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.urlSelStart + tag.length, this.urlSelStart + tag.length);
+  }
+
+  private prefillTooltip() {
+    if (this.editor) {
+      this.tooltipText.set(window.getSelection()?.toString() ?? '');
+      this.tooltipDescription.set(this.editor.activeTooltip() ?? '');
+    } else if (this.textarea) {
+      this.tooltipSelStart = this.textarea.selectionStart;
+      this.tooltipSelEnd = this.textarea.selectionEnd;
+      this.tooltipText.set(this.textarea.value.substring(this.tooltipSelStart, this.tooltipSelEnd));
+      this.tooltipDescription.set('');
+    }
+  }
+
+  /** Replaces the selection with a [tooltip]; does nothing until both texts are filled in. */
+  insertTooltip(text: string, description: string) {
+    if (!text.trim() || !description.trim()) return;
+    if (this.editor) {
+      this.editor.insertTooltip(text, description);
+      this.activeArea = null;
+      return;
+    }
+    if (!this.textarea) return;
+    const value = this.textarea.value;
+    const tag = `[tooltip][content]${text}[/content][description]${description}[/description][/tooltip]`;
+    this.setTextareaValue(this.textarea, value.substring(0, this.tooltipSelStart) + tag + value.substring(this.tooltipSelEnd));
+    this.activeArea = null;
+    this.textarea.focus();
+    this.textarea.setSelectionRange(this.tooltipSelStart + tag.length, this.tooltipSelStart + tag.length);
   }
 
   insertAudio({ sourceSite, url }: AudioPick) {

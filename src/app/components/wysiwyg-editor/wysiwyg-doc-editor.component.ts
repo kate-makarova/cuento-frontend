@@ -79,6 +79,8 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   readonly activeColor = signal<string | null>(null);
   readonly activeFontSize = signal<number | null>(null);
   readonly activeFontFamily = signal<string | null>(null);
+  /** Description of the tooltip at the cursor, or null outside a tooltip. */
+  readonly activeTooltip = signal<string | null>(null);
 
   setActiveColor(color: string | null) { this.activeColor.set(color); }
   setActiveFontSize(size: number | null) { this.activeFontSize.set(size); }
@@ -659,6 +661,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       if (m.type === 'italic')    active.add('i');
       if (m.type === 'underline') active.add('u');
       if (m.type === 'strike')    active.add('s');
+      if (m.type === 'tooltip')   active.add('tooltip');
     }
 
     const block = this.doc.children[this.cursor.anchor.path[0]];
@@ -678,10 +681,12 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     const colorMark = marks.find((m): m is Mark & { type: 'color'; value: string } => m.type === 'color');
     const sizeMark  = marks.find((m): m is Mark & { type: 'size';  value: number } => m.type === 'size');
     const fontMark  = marks.find((m): m is Mark & { type: 'font';  value: string } => m.type === 'font');
+    const tooltipMark = marks.find((m): m is Mark & { type: 'tooltip'; description: string } => m.type === 'tooltip');
 
     this.activeColor.set(colorMark?.value ?? null);
     this.activeFontSize.set(sizeMark?.value ?? null);
     this.activeFontFamily.set(fontMark?.value ?? null);
+    this.activeTooltip.set(tooltipMark?.description ?? null);
   }
 
   // ─── Public API ───────────────────────────────────────────────────────────────
@@ -1036,6 +1041,17 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.editorEl.nativeElement.focus();
     applyDocRange(this.cursor, this.editorEl.nativeElement);
     this.updateActiveState();
+  }
+
+  /** Replaces the selection with `text` carrying a tooltip whose text is `description` (BB code). */
+  insertTooltip(text: string, description: string): void {
+    this.editorEl.nativeElement.focus();
+    const range  = this.cursor;
+    const base   = isCollapsed(range) ? this.doc : modelDeleteRange(this.doc, range).doc;
+    const cursor = isCollapsed(range) ? range.anchor : modelDeleteRange(this.doc, range).cursor;
+    this.commitOp(modelInsertText(base, cursor, text, [{ type: 'tooltip', description }]));
+    this.pendingMarks = null;
+    this.onInput();
   }
 
   insertTextAtCursor(text: string): void {

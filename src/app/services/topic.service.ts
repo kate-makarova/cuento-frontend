@@ -134,23 +134,30 @@ export class TopicService {
         return [...(reactions ?? []), { reaction_id, url, number: 1, users: [{ id: user_id, name: user_name }] }];
       };
 
-      const inApiPosts = this.postsSignal().some(p => p.id === post_id);
-      if (inApiPosts) {
-        this.postsSignal.update(posts => posts.map(p =>
-          p.id === post_id ? { ...p, reactions: applyReaction(p.reactions) } : p
-        ));
-        return;
-      }
-
-      const inWsPosts = this.wsNewPostsSignal().some(e => e.post.id === post_id);
-      if (inWsPosts) {
-        this.wsNewPostsSignal.update(entries => entries.map(e =>
-          e.post.id === post_id
-            ? { ...e, post: { ...e.post, reactions: applyReaction(e.post.reactions) } }
-            : e
-        ));
-      }
+      this.updateReactionsOfPost(post_id, applyReaction);
     });
+
+    this.notificationService.reactionDeleted$.subscribe(event => {
+      const { post_id, reaction_id, user_id } = event.data;
+      this.updateReactionsOfPost(post_id, reactions => removeReactionUser(reactions, reaction_id, user_id));
+    });
+  }
+
+  /** Replaces the reactions of a post, whether it came from the API or over WebSocket. */
+  private updateReactionsOfPost(postId: number, change: (reactions: Post['reactions']) => Post['reactions']): void {
+    if (this.postsSignal().some(p => p.id === postId)) {
+      this.postsSignal.update(posts => posts.map(p =>
+        p.id === postId ? { ...p, reactions: change(p.reactions) } : p
+      ));
+      return;
+    }
+    if (this.wsNewPostsSignal().some(e => e.post.id === postId)) {
+      this.wsNewPostsSignal.update(entries => entries.map(e =>
+        e.post.id === postId
+          ? { ...e, post: { ...e.post, reactions: change(e.post.reactions) } }
+          : e
+      ));
+    }
   }
 
   clear(): void {
@@ -299,4 +306,13 @@ export class TopicService {
 private enrichTopicWithPermissions(topic: Topic): Topic {
     return topic;
   }
+}
+
+/** Takes one user off a reaction chip; the chip disappears when nobody is left on it. */
+export function removeReactionUser(reactions: Post['reactions'], reactionId: number, userId: number): Post['reactions'] {
+  return (reactions ?? []).flatMap(r => {
+    if (r.reaction_id !== reactionId || !r.users.some(u => u.id === userId)) return [r];
+    const users = r.users.filter(u => u.id !== userId);
+    return users.length > 0 ? [{ ...r, number: r.number - 1, users }] : [];
+  });
 }
