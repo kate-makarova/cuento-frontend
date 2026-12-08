@@ -5,7 +5,7 @@
 // Nothing here touches the DOM.
 
 import {
-  DocModel, BlockNode, ParagraphNode, AlignBlock, QuoteNode, SpoilerNode, CodeNode, NpcBlockNode, HideNode, DivNode, GridNode, TableNode, TooltipNode,
+  DocModel, BlockNode, ParagraphNode, AlignBlock, QuoteNode, SpoilerNode, CodeNode, NpcBlockNode, HideNode, DivNode, GridNode, TableNode,
   InlineNode, TextNode, ImgNode, Mark, DocPoint, DocRange,
 } from './wysiwyg-doc-model';
 
@@ -127,20 +127,6 @@ export function splitParagraph(doc: DocModel, point: DocPoint): OpResult {
     };
   }
 
-  if (path.length === 3) {
-    const outer = doc.children[path[0]];
-    if (outer.type !== 'tooltip') return { doc, cursor: point };
-    const cell = outer.children[path[1]];
-    const para = cell[path[2]] as ParagraphNode;
-    const [before, after] = splitAt(para.children, point.offset);
-    const a: ParagraphNode = { type: 'paragraph', children: normalize(before) };
-    const b: ParagraphNode = { type: 'paragraph', children: normalize(after) };
-    return {
-      doc: { children: replaceBlock(doc, path[0], withCell(outer, path[1], spliceBlocks(cell, path[2], 1, a, b))) },
-      cursor: { path: [path[0], path[1], path[2] + 1], offset: 0 },
-    };
-  }
-
   return { doc, cursor: point };
 }
 
@@ -192,82 +178,7 @@ export function mergeParagraphWithPrevious(doc: DocModel, point: DocPoint): OpRe
     };
   }
 
-  if (path.length === 3) {
-    // Only between lines of a tooltip cell; Backspace never leaves a cell.
-    const outer = doc.children[path[0]];
-    if (outer.type !== 'tooltip' || path[2] === 0) return { doc, cursor: point };
-    const cell = outer.children[path[1]];
-    const prev = cell[path[2] - 1];
-    const curr = cell[path[2]];
-    if (prev?.type !== 'paragraph' || curr?.type !== 'paragraph') return { doc, cursor: point };
-    const merged: ParagraphNode = { type: 'paragraph', children: normalize([...prev.children, ...curr.children]) };
-    return {
-      doc: { children: replaceBlock(doc, path[0], withCell(outer, path[1], spliceBlocks(cell, path[2] - 1, 2, merged))) },
-      cursor: { path: [path[0], path[1], path[2] - 1], offset: inlineLen(prev.children) },
-    };
-  }
-
   return { doc, cursor: point };
-}
-
-/**
- * Put a tooltip box at `range` in a top-level paragraph: the selected inline content (within one
- * paragraph) becomes its visible text. The box joins the line it was inserted into, so the saved
- * post keeps it inline. No-op anywhere else.
- */
-export function insertTooltip(doc: DocModel, range: DocRange): OpResult {
-  const { anchor, focus } = ordered(range);
-  const idx = anchor.path[0];
-  const block = doc.children[idx];
-  if (anchor.path.length !== 1 || block?.type !== 'paragraph') return { doc, cursor: anchor };
-
-  const end = pathEq(anchor.path, focus.path) ? focus.offset : anchor.offset;
-  const [before, rest]    = splitAt(block.children, anchor.offset);
-  const [selected, after] = splitAt(rest, end - anchor.offset);
-  const hasBefore = inlineLen(before) > 0;
-  const tooltip: TooltipNode = {
-    type: 'tooltip',
-    children: [[{ type: 'paragraph', children: normalize(selected) }], [{ type: 'paragraph', children: [] }]],
-    joinBefore: hasBefore,
-    joinAfter: true,
-  };
-  const blocks: BlockNode[] = [
-    ...(hasBefore ? [{ type: 'paragraph', children: normalize(before) } as ParagraphNode] : []),
-    tooltip,
-    { type: 'paragraph', children: normalize(after) },
-  ];
-  return {
-    doc: { children: spliceBlocks(doc.children, idx, 1, ...blocks) },
-    cursor: { path: [idx + (hasBefore ? 1 : 0), selected.length > 0 ? 1 : 0, 0], offset: 0 },
-  };
-}
-
-/**
- * Remove the tooltip box at `blockIdx`, keeping its visible text as plain lines: the first line
- * merges into the line before and the last into the line after when the box was joined to them.
- * The tooltip text is dropped.
- */
-export function unwrapTooltip(doc: DocModel, blockIdx: number): OpResult {
-  const tooltip = doc.children[blockIdx];
-  if (tooltip?.type !== 'tooltip') return { doc, cursor: { path: [blockIdx], offset: 0 } };
-
-  const lines = tooltip.children[0].map(b => b.type === 'paragraph' ? b.children : []);
-  const prev = doc.children[blockIdx - 1];
-  const next = doc.children[blockIdx + 1];
-  const joinPrev = tooltip.joinBefore && prev?.type === 'paragraph';
-  const joinNext = tooltip.joinAfter && next?.type === 'paragraph';
-
-  if (joinPrev) lines[0] = [...prev.children, ...lines[0]];
-  const cursorOffset = inlineLen(lines[lines.length - 1]);
-  if (joinNext) lines[lines.length - 1] = [...lines[lines.length - 1], ...next.children];
-
-  const start = joinPrev ? blockIdx - 1 : blockIdx;
-  const count = 1 + (joinPrev ? 1 : 0) + (joinNext ? 1 : 0);
-  const paras = lines.map((children): ParagraphNode => ({ type: 'paragraph', children: normalize(children) }));
-  return {
-    doc: { children: spliceBlocks(doc.children, start, count, ...paras) },
-    cursor: { path: [start + paras.length - 1], offset: cursorOffset },
-  };
 }
 
 /**
@@ -327,8 +238,8 @@ export function getMarksAtPoint(doc: DocModel, point: DocPoint): Mark[] {
     const len = node.type === 'text' ? node.text.length : 1;
     if (remaining <= len) {
       if (node.type !== 'text') return [];
-      // Cursor is at the exact end of this node: strip link so typing exits the link.
-      if (remaining === len) return node.marks.filter(m => m.type !== 'link');
+      // Cursor is at the exact end of this node: strip link/tooltip so typing exits them.
+      if (remaining === len) return node.marks.filter(m => m.type !== 'link' && m.type !== 'tooltip');
       return node.marks;
     }
     remaining -= len;
@@ -584,13 +495,6 @@ function normalize(nodes: InlineNode[]): InlineNode[] {
 
 type ContainerBlock = AlignBlock | QuoteNode | SpoilerNode | NpcBlockNode | HideNode | DivNode | GridNode | TableNode;
 
-// Blocks whose paragraphs live in cells: path [block, cell, paragraph].
-type CellBlock = GridNode | TableNode | TooltipNode;
-const isCellBlock = (b: BlockNode | undefined): b is CellBlock =>
-  b?.type === 'grid' || b?.type === 'table' || b?.type === 'tooltip';
-const withCell = (b: CellBlock, cellIdx: number, cell: BlockNode[]): CellBlock =>
-  ({ ...b, children: replaceAt(b.children, cellIdx, cell) });
-
 // Cursor-based ops only reach ParagraphNode children (cursor can't enter
 // non-paragraph children of a quote).  These helpers centralise the casts.
 const cItems = (c: ContainerBlock): BlockNode[] => c.children as BlockNode[];
@@ -622,20 +526,6 @@ function markOp(
  * Falls back to no-op for cross-container deletes (rare; complex).
  */
 function crossParaDelete(doc: DocModel, anchor: DocPoint, focus: DocPoint): OpResult {
-  // Inside one cell block (grid, table, tooltip): within a cell merge, across cells do nothing.
-  if (anchor.path.length === 3 && focus.path.length === 3 && anchor.path[0] === focus.path[0]) {
-    const outer = doc.children[anchor.path[0]] as CellBlock;
-    if (anchor.path[1] !== focus.path[1]) return { doc, cursor: anchor };
-    const cell = outer.children[anchor.path[1]];
-    const firstPara = cell[anchor.path[2]] as ParagraphNode;
-    const lastPara  = cell[focus.path[2]]  as ParagraphNode;
-    const [before]  = splitAt(firstPara.children, anchor.offset);
-    const [, after] = splitAt(lastPara.children,  focus.offset);
-    const merged: ParagraphNode = { type: 'paragraph', children: normalize([...before, ...after]) };
-    const newCell = spliceBlocks(cell, anchor.path[2], focus.path[2] - anchor.path[2] + 1, merged);
-    return { doc: { children: replaceBlock(doc, anchor.path[0], withCell(outer, anchor.path[1], newCell)) }, cursor: anchor };
-  }
-
   // Same depth, both in containers of the same block
   if (anchor.path.length === 2 && focus.path.length === 2 && anchor.path[0] === focus.path[0]) {
     const container = doc.children[anchor.path[0]] as ContainerBlock;
@@ -703,8 +593,8 @@ function getPara(doc: DocModel, path: number[]): ParagraphNode | null {
   }
   if (path.length === 3) {
     const outer = doc.children[path[0]];
-    if (!isCellBlock(outer)) return null;
-    const b = outer.children[path[1]]?.[path[2]];
+    if (outer.type !== 'grid' && outer.type !== 'table') return null;
+    const b = (outer.children as BlockNode[][])[path[1]]?.[path[2]];
     return b?.type === 'paragraph' ? b : null;
   }
   return null;
@@ -748,12 +638,15 @@ function updatePara(
 
   if (path.length === 3) {
     const outer = doc.children[path[0]];
-    if (!isCellBlock(outer)) return { doc, cursor: point };
-    const cell = outer.children[path[1]];
+    if (outer.type !== 'grid' && outer.type !== 'table') return { doc, cursor: point };
+    const cells = outer.children as BlockNode[][];
+    const cell = cells[path[1]];
     const innerBlock = cell?.[path[2]];
     if (!innerBlock || innerBlock.type !== 'paragraph') return { doc, cursor: point };
     const { para, cursor } = fn(innerBlock, point.offset);
-    return { doc: { children: replaceBlock(doc, path[0], withCell(outer, path[1], replaceAt(cell, path[2], para))) }, cursor };
+    const newCell = replaceAt(cell, path[2], para);
+    const newOuter = { ...outer, children: replaceAt(cells, path[1], newCell) } as BlockNode;
+    return { doc: { children: replaceBlock(doc, path[0], newOuter) }, cursor };
   }
 
   return { doc, cursor: point };

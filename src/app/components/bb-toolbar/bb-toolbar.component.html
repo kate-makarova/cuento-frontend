@@ -43,7 +43,7 @@
     <span title="Spoiler" (click)="openSpoilerModal()" [class.toolbar-active]="isFormatActive('spoiler')"><i class="bi bi-eye-slash"></i></span>
   }
   @if (allows('tooltip')) {
-    <span title="Tooltip" i18n-title="@@postform.tooltip" (click)="onTooltipClick()" [class.toolbar-active]="isFormatActive('tooltip')"><i class="bi bi-chat-square-text"></i></span>
+    <span title="Tooltip" i18n-title="@@postform.tooltip" (click)="toggleArea('tooltip')" [class.toolbar-active]="isFormatActive('tooltip')"><i class="bi bi-chat-square-text"></i></span>
   }
   <span title="Grid" i18n-title="@@postform.grid" (click)="toggleArea('grid')"><i class="bi bi-grid-3x3-gap"></i></span>
   <span title="Table" i18n-title="@@postform.table" (click)="toggleArea('table')"><i class="bi bi-table"></i></span>
@@ -135,7 +135,7 @@
   @if (activeArea === 'tooltip') {
     <div class="container" id="tooltip-area">
       <input #tooltipTextInput type="text" [value]="tooltipText()" placeholder="Visible text" i18n-placeholder="@@postform.tooltipText" (mousedown)="$event.stopPropagation()" />
-      <textarea #tooltipDescriptionInput rows="3" placeholder="Tooltip text" i18n-placeholder="@@postform.tooltipDescription" (mousedown)="$event.stopPropagation()"></textarea>
+      <textarea #tooltipDescriptionInput rows="3" [value]="tooltipDescription()" placeholder="Tooltip text" i18n-placeholder="@@postform.tooltipDescription" (mousedown)="$event.stopPropagation()"></textarea>
       <div class="tooltip-area-footer">
         <span class="tooltip-area-hint" i18n="@@postform.tooltipHint">[b], [i] and [u] work in the tooltip text.</span>
         <button type="button" (mousedown)="$event.preventDefault()" (click)="insertTooltip(tooltipTextInput.value, tooltipDescriptionInput.value)" i18n="@@postform.tooltipInsert">Insert</button>

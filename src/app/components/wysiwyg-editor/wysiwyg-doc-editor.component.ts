@@ -24,8 +24,6 @@ import {
   inlineLen,
   wrapRangeAsQuote,
   wrapRangeAsCode,
-  insertTooltip as modelInsertTooltip,
-  unwrapTooltip as modelUnwrapTooltip,
 } from './wysiwyg-doc-ops';
 
 const ORIGIN: DocRange = { anchor: { path: [0], offset: 0 }, focus: { path: [0], offset: 0 } };
@@ -81,6 +79,8 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   readonly activeColor = signal<string | null>(null);
   readonly activeFontSize = signal<number | null>(null);
   readonly activeFontFamily = signal<string | null>(null);
+  /** Description of the tooltip at the cursor, or null outside a tooltip. */
+  readonly activeTooltip = signal<string | null>(null);
 
   setActiveColor(color: string | null) { this.activeColor.set(color); }
   setActiveFontSize(size: number | null) { this.activeFontSize.set(size); }
@@ -661,6 +661,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       if (m.type === 'italic')    active.add('i');
       if (m.type === 'underline') active.add('u');
       if (m.type === 'strike')    active.add('s');
+      if (m.type === 'tooltip')   active.add('tooltip');
     }
 
     const block = this.doc.children[this.cursor.anchor.path[0]];
@@ -672,7 +673,6 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       if (block.type === 'hide')      active.add('hide');
       if (block.type === 'grid')      active.add('grid');
       if (block.type === 'table')     active.add('table');
-      if (block.type === 'tooltip')   active.add('tooltip');
       if (block.type === 'align')     active.add(block.align);
     }
 
@@ -681,10 +681,12 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     const colorMark = marks.find((m): m is Mark & { type: 'color'; value: string } => m.type === 'color');
     const sizeMark  = marks.find((m): m is Mark & { type: 'size';  value: number } => m.type === 'size');
     const fontMark  = marks.find((m): m is Mark & { type: 'font';  value: string } => m.type === 'font');
+    const tooltipMark = marks.find((m): m is Mark & { type: 'tooltip'; description: string } => m.type === 'tooltip');
 
     this.activeColor.set(colorMark?.value ?? null);
     this.activeFontSize.set(sizeMark?.value ?? null);
     this.activeFontFamily.set(fontMark?.value ?? null);
+    this.activeTooltip.set(tooltipMark?.description ?? null);
   }
 
   // ─── Public API ───────────────────────────────────────────────────────────────
@@ -1041,22 +1043,14 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.updateActiveState();
   }
 
-  /**
-   * Inserts an empty tooltip box at the cursor, with the selection (if any) as its visible text.
-   * Only in top-level paragraphs: inside quotes and other blocks a box can't be edited.
-   */
-  insertTooltip(): void {
+  /** Replaces the selection with `text` carrying a tooltip whose text is `description` (BB code). */
+  insertTooltip(text: string, description: string): void {
     this.editorEl.nativeElement.focus();
-    const result = modelInsertTooltip(this.doc, this.cursor);
-    if (result.doc === this.doc) return;
+    const range  = this.cursor;
+    const base   = isCollapsed(range) ? this.doc : modelDeleteRange(this.doc, range).doc;
+    const cursor = isCollapsed(range) ? range.anchor : modelDeleteRange(this.doc, range).cursor;
+    this.commitOp(modelInsertText(base, cursor, text, [{ type: 'tooltip', description }]));
     this.pendingMarks = null;
-    this.commitOp(result, 'other', true);
-    this.onInput();
-  }
-
-  /** Removes the tooltip box at the cursor, keeping its visible text in the line. */
-  unwrapTooltip(): void {
-    this.commitOp(modelUnwrapTooltip(this.doc, this.cursor.anchor.path[0]), 'other', true);
     this.onInput();
   }
 
@@ -1112,7 +1106,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
           const isLastPara = isLast && pi === paraIdx;
           result += isLastPara ? this.paraTextTo(child, cursor.offset) : this.paraText(child) + '\n';
         }
-      } else if (block.type === 'grid' || block.type === 'table' || block.type === 'tooltip') {
+      } else if (block.type === 'grid' || block.type === 'table') {
         if (isLast) {
           const cellIdx = cursor.path[1] ?? 0;
           const paraIdx = cursor.path[2] ?? 0;

@@ -7,7 +7,10 @@ export type Mark =
   | { type: 'color'; value: string }
   | { type: 'font';  value: string }
   | { type: 'size';  value: number }
-  | { type: 'link';  href: string };
+  | { type: 'link';  href: string }
+  // [tooltip]: the marked text is the [content]; description is the raw [description] BB code
+  // (b/i/u and line breaks). Consecutive nodes with the same tooltip serialize as one [tooltip].
+  | { type: 'tooltip'; description: string };
 
 export type TextNode = { type: 'text'; text: string; marks: Mark[] };
 export type ImgNode  = { type: 'img';  src: string };
@@ -97,18 +100,7 @@ export type TableNode = {
   children: BlockNode[][];
 };
 
-// [tooltip] as an editable box with two cells, addressed like grid cells (path [block, cell, para]):
-// children[0] = [content], children[1] = [description] (one paragraph per line; description keeps only b/i/u).
-// A tooltip usually sits inside a line of text: joinBefore/joinAfter record that it had no line
-// break before/after it, so it serializes back inline although the editor shows it as a box.
-export type TooltipNode = {
-  type: 'tooltip';
-  children: BlockNode[][];
-  joinBefore: boolean;
-  joinAfter: boolean;
-};
-
-export type BlockNode = ParagraphNode | AlignBlock | QuoteNode | CodeNode | SpoilerNode | VideoNode | AudioNode | NpcBlockNode | HideNode | DivNode | RawBlockNode | GridNode | TableNode | TooltipNode;
+export type BlockNode = ParagraphNode | AlignBlock | QuoteNode | CodeNode | SpoilerNode | VideoNode | AudioNode | NpcBlockNode | HideNode | DivNode | RawBlockNode | GridNode | TableNode;
 
 export type DocModel = { children: BlockNode[] };
 
