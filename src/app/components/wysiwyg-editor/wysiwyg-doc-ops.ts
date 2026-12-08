@@ -238,8 +238,8 @@ export function getMarksAtPoint(doc: DocModel, point: DocPoint): Mark[] {
     const len = node.type === 'text' ? node.text.length : 1;
     if (remaining <= len) {
       if (node.type !== 'text') return [];
-      // Cursor is at the exact end of this node: strip link so typing exits the link.
-      if (remaining === len) return node.marks.filter(m => m.type !== 'link');
+      // Cursor is at the exact end of this node: strip link/tooltip so typing exits them.
+      if (remaining === len) return node.marks.filter(m => m.type !== 'link' && m.type !== 'tooltip');
       return node.marks;
     }
     remaining -= len;
