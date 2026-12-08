@@ -411,8 +411,8 @@ function wrapMark(content: string, mark: Mark): string {
     // data-user-font-size marks this as intentionally set (not a Chrome artefact)
     case 'size':      return `<span style="font-size:${mark.value}px" data-user-font-size="true">${content}</span>`;
     case 'link':      return `<a href="${esc(safeSrc(mark.href))}">${content}</a>`;
-    // The native title previews the tooltip text (tags stripped) while editing.
-    case 'tooltip':   return `<span class="wysiwyg-tooltip" style="text-decoration:underline dotted;cursor:help" title="${esc(mark.description.replace(/\[\/?[biu]\]/gi, ''))}">${content}</span>`;
+    // Clicking it opens the toolbar's tooltip panel (WysiwygDocEditorComponent.tooltipClick).
+    case 'tooltip':   return `<span class="wysiwyg-tooltip" style="text-decoration:underline dotted;cursor:pointer">${content}</span>`;
   }
 }
 

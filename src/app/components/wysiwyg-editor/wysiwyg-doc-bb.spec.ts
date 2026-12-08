@@ -1,5 +1,5 @@
 import { parseBbCode, serializeDoc } from './wysiwyg-doc-bb';
-import { getMarksAtPoint } from './wysiwyg-doc-ops';
+import { getMarksAtPoint, textInRange, tooltipRunAt } from './wysiwyg-doc-ops';
 import { ParagraphNode, TextNode } from './wysiwyg-doc-model';
 
 const roundTrip = (bb: string) => serializeDoc(parseBbCode(bb));
@@ -74,5 +74,25 @@ describe('WYSIWYG [tooltip]', () => {
     expect(getMarksAtPoint(doc, { path: [0], offset: 2 })).toEqual([{ type: 'tooltip', description: 'd' }]);
     const after = (doc.children[0] as ParagraphNode).children[1] as TextNode;
     expect(after.marks).toEqual([]);
+  });
+
+  it('finds the whole run of a tooltip split by formatting', () => {
+    const doc = parseBbCode(`a ${tip('NA[b]SA[/b]', 'd')} b`);
+    const run = { range: { anchor: { path: [0], offset: 2 }, focus: { path: [0], offset: 6 } }, description: 'd' };
+    expect(tooltipRunAt(doc, { path: [0], offset: 5 })).toEqual(run);
+    expect(tooltipRunAt(doc, { path: [0], offset: 2 })).toEqual(run);
+    expect(tooltipRunAt(doc, { path: [0], offset: 1 })).toBeNull();
+  });
+
+  it('keeps two neighbouring tooltips apart when finding a run', () => {
+    const doc = parseBbCode(`${tip('ab', 'one')}${tip('cd', 'two')}`);
+    expect(tooltipRunAt(doc, { path: [0], offset: 3 })!.description).toBe('two');
+    expect(tooltipRunAt(doc, { path: [0], offset: 3 })!.range.anchor.offset).toBe(2);
+  });
+
+  it('reads the text of a selection within one line', () => {
+    const doc = parseBbCode('see [b]NASA[/b] now\nnext');
+    expect(textInRange(doc, { anchor: { path: [0], offset: 8 }, focus: { path: [0], offset: 4 } })).toBe('NASA');
+    expect(textInRange(doc, { anchor: { path: [0], offset: 4 }, focus: { path: [1], offset: 1 } })).toBeNull();
   });
 });

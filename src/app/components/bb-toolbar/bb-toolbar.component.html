@@ -134,11 +134,18 @@
   }
   @if (activeArea === 'tooltip') {
     <div class="container" id="tooltip-area">
-      <input #tooltipTextInput type="text" [value]="tooltipText()" placeholder="Visible text" i18n-placeholder="@@postform.tooltipText" (mousedown)="$event.stopPropagation()" />
+      <input #tooltipTextInput type="text" [hidden]="editingTooltip()" [value]="tooltipText()" placeholder="Visible text" i18n-placeholder="@@postform.tooltipText" (mousedown)="$event.stopPropagation()" />
       <textarea #tooltipDescriptionInput rows="3" [value]="tooltipDescription()" placeholder="Tooltip text" i18n-placeholder="@@postform.tooltipDescription" (mousedown)="$event.stopPropagation()"></textarea>
       <div class="tooltip-area-footer">
         <span class="tooltip-area-hint" i18n="@@postform.tooltipHint">[b], [i] and [u] work in the tooltip text.</span>
-        <button type="button" (mousedown)="$event.preventDefault()" (click)="insertTooltip(tooltipTextInput.value, tooltipDescriptionInput.value)" i18n="@@postform.tooltipInsert">Insert</button>
+        @if (editingTooltip()) {
+          <span class="tooltip-area-actions">
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="removeTooltip()" i18n="@@postform.tooltipRemove">Remove tooltip</button>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="saveTooltip(tooltipDescriptionInput.value)" i18n="@@postform.tooltipSave">Save</button>
+          </span>
+        } @else {
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="insertTooltip(tooltipTextInput.value, tooltipDescriptionInput.value)" i18n="@@postform.tooltipInsert">Insert</button>
+        }
       </div>
     </div>
   }

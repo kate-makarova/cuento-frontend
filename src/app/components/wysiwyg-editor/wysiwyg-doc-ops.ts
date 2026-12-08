@@ -248,6 +248,47 @@ export function getMarksAtPoint(doc: DocModel, point: DocPoint): Mark[] {
 }
 
 /**
+ * The tooltip at `point` (on the character before or after it) and the range of the run of text
+ * around it carrying the same tooltip, within its paragraph; null outside a tooltip.
+ */
+export function tooltipRunAt(doc: DocModel, point: DocPoint): { range: DocRange; description: string } | null {
+  const para = getPara(doc, point.path);
+  if (!para) return null;
+
+  const descriptionOf = (n: InlineNode) =>
+    n.type === 'text' ? n.marks.find((m): m is Mark & { type: 'tooltip' } => m.type === 'tooltip')?.description : undefined;
+  let pos = 0;
+  const spans = para.children.map(node => {
+    const start = pos;
+    pos += node.type === 'text' ? node.text.length : 1;
+    return { description: descriptionOf(node), start, end: pos };
+  });
+
+  const i = spans.findIndex(s => s.description !== undefined && point.offset >= s.start && point.offset <= s.end);
+  if (i === -1) return null;
+  const description = spans[i].description!;
+  let first = i;
+  let last = i;
+  while (first > 0 && spans[first - 1].description === description) first--;
+  while (last < spans.length - 1 && spans[last + 1].description === description) last++;
+  return {
+    range: { anchor: { path: point.path, offset: spans[first].start }, focus: { path: point.path, offset: spans[last].end } },
+    description,
+  };
+}
+
+/** Plain text in `range` when it lies within one paragraph (images left out); null otherwise. */
+export function textInRange(doc: DocModel, range: DocRange): string | null {
+  const { anchor, focus } = ordered(range);
+  if (!pathEq(anchor.path, focus.path)) return null;
+  const para = getPara(doc, anchor.path);
+  if (!para) return null;
+  const [, rest]   = splitAt(para.children, anchor.offset);
+  const [middle]   = splitAt(rest, focus.offset - anchor.offset);
+  return middle.map(n => n.type === 'text' ? n.text : '').join('');
+}
+
+/**
  * True when every text character in `range` carries `mark`.
  */
 export function isRangeAllMark(doc: DocModel, range: DocRange, mark: Mark): boolean {

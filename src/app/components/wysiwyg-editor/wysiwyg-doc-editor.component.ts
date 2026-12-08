@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, Component, computed, ElementRef, inject, Input, OnDestroy, signal, ViewChild,
+  AfterViewInit, Component, computed, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, signal, ViewChild,
   ChangeDetectionStrategy
 } from '@angular/core';
 import { BoardService } from '../../services/board.service';
@@ -24,6 +24,8 @@ import {
   inlineLen,
   wrapRangeAsQuote,
   wrapRangeAsCode,
+  tooltipRunAt,
+  textInRange,
 } from './wysiwyg-doc-ops';
 
 const ORIGIN: DocRange = { anchor: { path: [0], offset: 0 }, focus: { path: [0], offset: 0 } };
@@ -63,6 +65,7 @@ const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator
       (dragover)="onDragOver($event)"
       (drop)="onDrop($event)"
       (input)="onEditorInput($event)"
+      (click)="onClick($event)"
     ></div>
   `,
 })
@@ -79,8 +82,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   readonly activeColor = signal<string | null>(null);
   readonly activeFontSize = signal<number | null>(null);
   readonly activeFontFamily = signal<string | null>(null);
-  /** Description of the tooltip at the cursor, or null outside a tooltip. */
-  readonly activeTooltip = signal<string | null>(null);
+  /** A tooltip was clicked: emits its tooltip text (BB code) for editing with updateTooltip/removeTooltip. */
+  @Output() tooltipClick = new EventEmitter<string>();
+  // Where the tooltip last clicked was, and its tooltip text then.
+  private clickedTooltip: { point: DocPoint; description: string } | null = null;
 
   setActiveColor(color: string | null) { this.activeColor.set(color); }
   setActiveFontSize(size: number | null) { this.activeFontSize.set(size); }
@@ -681,12 +686,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     const colorMark = marks.find((m): m is Mark & { type: 'color'; value: string } => m.type === 'color');
     const sizeMark  = marks.find((m): m is Mark & { type: 'size';  value: number } => m.type === 'size');
     const fontMark  = marks.find((m): m is Mark & { type: 'font';  value: string } => m.type === 'font');
-    const tooltipMark = marks.find((m): m is Mark & { type: 'tooltip'; description: string } => m.type === 'tooltip');
 
     this.activeColor.set(colorMark?.value ?? null);
     this.activeFontSize.set(sizeMark?.value ?? null);
     this.activeFontFamily.set(fontMark?.value ?? null);
-    this.activeTooltip.set(tooltipMark?.description ?? null);
   }
 
   // ─── Public API ───────────────────────────────────────────────────────────────
@@ -1043,13 +1046,58 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.updateActiveState();
   }
 
-  /** Replaces the selection with `text` carrying a tooltip whose text is `description` (BB code). */
+  onClick(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || !event.target.closest('.wysiwyg-tooltip')) return;
+    const point = readDocRange(this.editorEl.nativeElement)?.anchor ?? this.cursor.anchor;
+    const run = tooltipRunAt(this.doc, point);
+    if (!run) return;
+    this.clickedTooltip = { point, description: run.description };
+    this.tooltipClick.emit(run.description);
+  }
+
+  // The current run of the tooltip last clicked; null if the text was edited away since.
+  private clickedTooltipRange(): DocRange | null {
+    const clicked = this.clickedTooltip;
+    const run = clicked && tooltipRunAt(this.doc, clicked.point);
+    return run?.description === clicked?.description ? run!.range : null;
+  }
+
+  /** Gives the tooltip last clicked a new tooltip text. */
+  updateTooltip(description: string): void {
+    const range = this.clickedTooltipRange();
+    if (!range) return;
+    this.clickedTooltip = { point: range.anchor, description };
+    const cleared = removeMark(this.doc, range, 'tooltip').doc;
+    this.commitOp(applyMark(cleared, range, { type: 'tooltip', description }), 'other', true);
+    this.onInput();
+  }
+
+  /** Removes the tooltip last clicked, keeping its text. */
+  removeTooltip(): void {
+    const range = this.clickedTooltipRange();
+    if (!range) return;
+    this.clickedTooltip = null;
+    this.commitOp(removeMark(this.doc, range, 'tooltip'), 'other', true);
+    this.onInput();
+  }
+
+  /**
+   * Turns the selection into a tooltip. When `text` is the selected text, the selection keeps its
+   * formatting; otherwise it is replaced by `text`.
+   */
   insertTooltip(text: string, description: string): void {
     this.editorEl.nativeElement.focus();
     const range  = this.cursor;
+    const mark: Mark = { type: 'tooltip', description };
+    if (!isCollapsed(range) && textInRange(this.doc, range) === text) {
+      const cleared = removeMark(this.doc, range, 'tooltip').doc;
+      this.commitOp(applyMark(cleared, range, mark), 'other', true);
+      this.onInput();
+      return;
+    }
     const base   = isCollapsed(range) ? this.doc : modelDeleteRange(this.doc, range).doc;
     const cursor = isCollapsed(range) ? range.anchor : modelDeleteRange(this.doc, range).cursor;
-    this.commitOp(modelInsertText(base, cursor, text, [{ type: 'tooltip', description }]));
+    this.commitOp(modelInsertText(base, cursor, text, [mark]));
     this.pendingMarks = null;
     this.onInput();
   }

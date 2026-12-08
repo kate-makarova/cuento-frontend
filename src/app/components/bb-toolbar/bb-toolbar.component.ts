@@ -57,9 +57,11 @@ export class BbToolbarComponent {
   private audioInsertPos = 0;
   private tooltipSelStart = 0;
   private tooltipSelEnd = 0;
-  /** Prefill of the tooltip panel: the selected text, and the description of the tooltip at the cursor. */
+  /** Tooltip panel: the visible text (prefilled from the selection) and the tooltip text. */
   tooltipText = signal('');
   tooltipDescription = signal('');
+  /** The panel edits the tooltip clicked in the WYSIWYG editor (tooltip text only) instead of inserting one. */
+  editingTooltip = signal(false);
 
   proofreadLoading = signal(false);
   proofreadResult = signal<{ text: string; fixes: string[] } | null>(null);
@@ -94,6 +96,7 @@ export class BbToolbarComponent {
       this.audioInsertPos = this.textarea.selectionStart;
     }
     if (this.activeArea === 'tooltip') {
+      this.editingTooltip.set(false);
       this.prefillTooltip();
     }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
@@ -134,13 +137,31 @@ export class BbToolbarComponent {
   private prefillTooltip() {
     if (this.editor) {
       this.tooltipText.set(window.getSelection()?.toString() ?? '');
-      this.tooltipDescription.set(this.editor.activeTooltip() ?? '');
+      this.tooltipDescription.set('');
     } else if (this.textarea) {
       this.tooltipSelStart = this.textarea.selectionStart;
       this.tooltipSelEnd = this.textarea.selectionEnd;
       this.tooltipText.set(this.textarea.value.substring(this.tooltipSelStart, this.tooltipSelEnd));
       this.tooltipDescription.set('');
     }
+  }
+
+  /** Opens the panel to edit the tooltip clicked in the WYSIWYG editor. */
+  editTooltip(description: string) {
+    this.tooltipDescription.set(description);
+    this.editingTooltip.set(true);
+    this.activeArea = 'tooltip';
+  }
+
+  saveTooltip(description: string) {
+    if (!description.trim()) return;
+    this.editor?.updateTooltip(description);
+    this.activeArea = null;
+  }
+
+  removeTooltip() {
+    this.editor?.removeTooltip();
+    this.activeArea = null;
   }
 
   /** Replaces the selection with a [tooltip]; does nothing until both texts are filled in. */

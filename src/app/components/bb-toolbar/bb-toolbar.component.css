@@ -168,6 +168,11 @@
   opacity: 0.7;
 }
 
+.tooltip-area-actions {
+  display: flex;
+  gap: 6px;
+}
+
 #tooltip-area button {
   padding: 3px 10px;
   cursor: pointer;
