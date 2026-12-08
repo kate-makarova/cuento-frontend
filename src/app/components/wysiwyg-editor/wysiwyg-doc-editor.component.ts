@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, Component, computed, ElementRef, inject, Input, OnDestroy, signal, ViewChild,
+  AfterViewInit, Component, computed, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, signal, ViewChild,
   ChangeDetectionStrategy
 } from '@angular/core';
 import { BoardService } from '../../services/board.service';
@@ -24,8 +24,8 @@ import {
   inlineLen,
   wrapRangeAsQuote,
   wrapRangeAsCode,
-  insertTooltip as modelInsertTooltip,
-  unwrapTooltip as modelUnwrapTooltip,
+  tooltipRunAt,
+  textInRange,
 } from './wysiwyg-doc-ops';
 
 const ORIGIN: DocRange = { anchor: { path: [0], offset: 0 }, focus: { path: [0], offset: 0 } };
@@ -65,6 +65,7 @@ const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator
       (dragover)="onDragOver($event)"
       (drop)="onDrop($event)"
       (input)="onEditorInput($event)"
+      (click)="onClick($event)"
     ></div>
   `,
 })
@@ -81,6 +82,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   readonly activeColor = signal<string | null>(null);
   readonly activeFontSize = signal<number | null>(null);
   readonly activeFontFamily = signal<string | null>(null);
+  /** A tooltip was clicked: emits its tooltip text (BB code) for editing with updateTooltip/removeTooltip. */
+  @Output() tooltipClick = new EventEmitter<string>();
+  // Where the tooltip last clicked was, and its tooltip text then.
+  private clickedTooltip: { point: DocPoint; description: string } | null = null;
 
   setActiveColor(color: string | null) { this.activeColor.set(color); }
   setActiveFontSize(size: number | null) { this.activeFontSize.set(size); }
@@ -661,6 +666,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       if (m.type === 'italic')    active.add('i');
       if (m.type === 'underline') active.add('u');
       if (m.type === 'strike')    active.add('s');
+      if (m.type === 'tooltip')   active.add('tooltip');
     }
 
     const block = this.doc.children[this.cursor.anchor.path[0]];
@@ -672,7 +678,6 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       if (block.type === 'hide')      active.add('hide');
       if (block.type === 'grid')      active.add('grid');
       if (block.type === 'table')     active.add('table');
-      if (block.type === 'tooltip')   active.add('tooltip');
       if (block.type === 'align')     active.add(block.align);
     }
 
@@ -1041,22 +1046,59 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.updateActiveState();
   }
 
-  /**
-   * Inserts an empty tooltip box at the cursor, with the selection (if any) as its visible text.
-   * Only in top-level paragraphs: inside quotes and other blocks a box can't be edited.
-   */
-  insertTooltip(): void {
-    this.editorEl.nativeElement.focus();
-    const result = modelInsertTooltip(this.doc, this.cursor);
-    if (result.doc === this.doc) return;
-    this.pendingMarks = null;
-    this.commitOp(result, 'other', true);
+  onClick(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || !event.target.closest('.wysiwyg-tooltip')) return;
+    const point = readDocRange(this.editorEl.nativeElement)?.anchor ?? this.cursor.anchor;
+    const run = tooltipRunAt(this.doc, point);
+    if (!run) return;
+    this.clickedTooltip = { point, description: run.description };
+    this.tooltipClick.emit(run.description);
+  }
+
+  // The current run of the tooltip last clicked; null if the text was edited away since.
+  private clickedTooltipRange(): DocRange | null {
+    const clicked = this.clickedTooltip;
+    const run = clicked && tooltipRunAt(this.doc, clicked.point);
+    return run?.description === clicked?.description ? run!.range : null;
+  }
+
+  /** Gives the tooltip last clicked a new tooltip text. */
+  updateTooltip(description: string): void {
+    const range = this.clickedTooltipRange();
+    if (!range) return;
+    this.clickedTooltip = { point: range.anchor, description };
+    const cleared = removeMark(this.doc, range, 'tooltip').doc;
+    this.commitOp(applyMark(cleared, range, { type: 'tooltip', description }), 'other', true);
     this.onInput();
   }
 
-  /** Removes the tooltip box at the cursor, keeping its visible text in the line. */
-  unwrapTooltip(): void {
-    this.commitOp(modelUnwrapTooltip(this.doc, this.cursor.anchor.path[0]), 'other', true);
+  /** Removes the tooltip last clicked, keeping its text. */
+  removeTooltip(): void {
+    const range = this.clickedTooltipRange();
+    if (!range) return;
+    this.clickedTooltip = null;
+    this.commitOp(removeMark(this.doc, range, 'tooltip'), 'other', true);
+    this.onInput();
+  }
+
+  /**
+   * Turns the selection into a tooltip. When `text` is the selected text, the selection keeps its
+   * formatting; otherwise it is replaced by `text`.
+   */
+  insertTooltip(text: string, description: string): void {
+    this.editorEl.nativeElement.focus();
+    const range  = this.cursor;
+    const mark: Mark = { type: 'tooltip', description };
+    if (!isCollapsed(range) && textInRange(this.doc, range) === text) {
+      const cleared = removeMark(this.doc, range, 'tooltip').doc;
+      this.commitOp(applyMark(cleared, range, mark), 'other', true);
+      this.onInput();
+      return;
+    }
+    const base   = isCollapsed(range) ? this.doc : modelDeleteRange(this.doc, range).doc;
+    const cursor = isCollapsed(range) ? range.anchor : modelDeleteRange(this.doc, range).cursor;
+    this.commitOp(modelInsertText(base, cursor, text, [mark]));
+    this.pendingMarks = null;
     this.onInput();
   }
 
@@ -1112,7 +1154,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
           const isLastPara = isLast && pi === paraIdx;
           result += isLastPara ? this.paraTextTo(child, cursor.offset) : this.paraText(child) + '\n';
         }
-      } else if (block.type === 'grid' || block.type === 'table' || block.type === 'tooltip') {
+      } else if (block.type === 'grid' || block.type === 'table') {
         if (isLast) {
           const cellIdx = cursor.path[1] ?? 0;
           const paraIdx = cursor.path[2] ?? 0;

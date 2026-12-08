@@ -5,7 +5,7 @@
 // up to the nearest [data-doc-path] element and counting inline characters.
 
 import {
-  DocModel, BlockNode, ParagraphNode, InlineNode, Mark, NpcBlockNode, HideNode, DivNode, RawBlockNode, GridNode, TableNode, TooltipNode,
+  DocModel, BlockNode, ParagraphNode, InlineNode, Mark, NpcBlockNode, HideNode, DivNode, RawBlockNode, GridNode, TableNode,
 } from './wysiwyg-doc-model';
 
 function audioEmbedHtml(url: string, sourceSite?: string): string {
@@ -154,38 +154,7 @@ export function renderBlock(block: BlockNode, blockIdx: number): string {
 
     case 'raw':
       return renderRawBlock(block);
-
-    case 'tooltip':
-      return renderTooltip(block, (para, cell, j) => renderPara(para, [blockIdx, cell, j]), ` data-doc-path="${blockIdx}"`);
   }
-}
-
-// Styles are inline: component styles don't reach this innerHTML, and forum CSS files aren't updated on deploy.
-const TOOLTIP_BOX_STYLE   = 'border:1px dashed #999;border-radius:4px;padding:4px 8px;margin:4px 0';
-const TOOLTIP_LABEL_STYLE = 'font-size:0.8em;opacity:0.7;user-select:none';
-const TOOLTIP_DESC_STYLE  = 'border-top:1px dashed #ccc;margin-top:4px;padding-top:4px';
-
-// [tooltip] box: a label, the visible text and the tooltip text. renderCellPara renders each
-// paragraph (editable with a doc path, or static when nested).
-function renderTooltip(
-  block: TooltipNode,
-  renderCellPara: (para: ParagraphNode, cell: number, j: number) => string,
-  pathAttr = '',
-): string {
-  const cell = (i: number) => block.children[i]
-    .map((b, j) => b.type === 'paragraph' ? renderCellPara(b, i, j) : renderBlockStatic(b))
-    .join('');
-  const label = (text: string) => `<div contenteditable="false" style="${TOOLTIP_LABEL_STYLE}">${esc(text)}</div>`;
-  return (
-    `<div class="wysiwyg-tooltip"${pathAttr} style="${TOOLTIP_BOX_STYLE}">` +
-      label($localize`:@@postform.tooltipText:Visible text`) +
-      `<div class="wysiwyg-tooltip-content">${cell(0)}</div>` +
-      `<div class="wysiwyg-tooltip-description" style="${TOOLTIP_DESC_STYLE}">` +
-        label($localize`:@@postform.tooltipDescription:Tooltip text`) +
-        cell(1) +
-      `</div>` +
-    `</div>`
-  );
 }
 
 function renderNpcBlock(block: NpcBlockNode, blockIdx: number): string {
@@ -367,8 +336,6 @@ function renderBlockStatic(block: BlockNode): string {
       ).join('');
       return `<div class="${classAttr}"${idAttr}${styleAttr}>${inner}</div>`;
     }
-    case 'tooltip':
-      return renderTooltip(block, renderParaStatic);
     case 'grid': {
       const cols = block.columns;
       const style = `display:grid;grid-template-columns:repeat(${cols},1fr)`;
@@ -415,7 +382,7 @@ function renderBlockStatic(block: BlockNode): string {
 // Outermost mark in the rendered HTML is the first entry in this list;
 // it is applied last in the wrapping loop (innermost gets wrapped first).
 const MARK_ORDER: Mark['type'][] = [
-  'size', 'color', 'font', 'link', 'bold', 'italic', 'underline', 'strike',
+  'tooltip', 'size', 'color', 'font', 'link', 'bold', 'italic', 'underline', 'strike',
 ];
 
 function renderInline(node: InlineNode): string {
@@ -444,6 +411,8 @@ function wrapMark(content: string, mark: Mark): string {
     // data-user-font-size marks this as intentionally set (not a Chrome artefact)
     case 'size':      return `<span style="font-size:${mark.value}px" data-user-font-size="true">${content}</span>`;
     case 'link':      return `<a href="${esc(safeSrc(mark.href))}">${content}</a>`;
+    // Clicking it opens the toolbar's tooltip panel (WysiwygDocEditorComponent.tooltipClick).
+    case 'tooltip':   return `<span class="wysiwyg-tooltip" style="text-decoration:underline dotted;cursor:pointer">${content}</span>`;
   }
 }
 
