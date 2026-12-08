@@ -578,27 +578,26 @@ describe('BbToolbarComponent – tooltip', () => {
       fixture.detectChanges();
     });
 
-    it('inserts a tooltip into the editor', () => {
-      openPanel();
-      fillAndInsert('NASA', 'Space agency');
-
-      expect(editor.getValue()).toBe('[tooltip][content]NASA[/content][description]Space agency[/description][/tooltip]');
-      expect(panel()).toBeNull();
-    });
-
-    it('prefills the tooltip text of the tooltip at the cursor', () => {
-      editor.activeTooltip.set('Space agency');
-      openPanel();
-
-      expect(panel()!.querySelector('textarea')!.value).toBe('Space agency');
-    });
-
-    it('highlights the button inside a tooltip', () => {
-      editor.activeFormats.set(new Set(['tooltip']));
-      fixture.changeDetectorRef.markForCheck();
+    it('inserts a tooltip box instead of opening the panel', () => {
+      editor.setValue('NASA');
+      tooltipButton()!.click();
       fixture.detectChanges();
 
+      expect(panel()).toBeNull();
+      expect(editor.getValue()).toBe('[tooltip][content][/content][description][/description][/tooltip]NASA');
+    });
+
+    it('removes the box at the cursor when the button is active', () => {
+      editor.setValue('a [tooltip][content]x[/content][description]d[/description][/tooltip] b');
+      editor.activeFormats.set(new Set(['tooltip']));
+      (editor as unknown as { cursor: unknown }).cursor = { anchor: { path: [1, 0, 0], offset: 0 }, focus: { path: [1, 0, 0], offset: 0 } };
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
       expect(tooltipButton()!.classList).toContain('toolbar-active');
+
+      tooltipButton()!.click();
+
+      expect(editor.getValue()).toBe('a x b');
     });
   });
 });
