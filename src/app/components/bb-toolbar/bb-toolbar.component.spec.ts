@@ -569,35 +569,124 @@ describe('BbToolbarComponent – tooltip', () => {
 
   describe('in the WYSIWYG editor', () => {
     let editor: WysiwygDocEditorComponent;
+    let editorEl: HTMLElement;
 
     beforeEach(() => {
       const editorFixture = TestBed.createComponent(WysiwygDocEditorComponent);
       editorFixture.detectChanges();
       editor = editorFixture.componentInstance;
+      editorEl = editorFixture.nativeElement;
+      // Wired like post-form: a click on a tooltip opens the panel in edit mode.
+      editor.tooltipClick.subscribe(description => component.editTooltip(description));
       component.editor = editor;
       fixture.detectChanges();
     });
 
-    it('inserts a tooltip box instead of opening the panel', () => {
-      editor.setValue('NASA');
-      tooltipButton()!.click();
-      fixture.detectChanges();
-
-      expect(panel()).toBeNull();
-      expect(editor.getValue()).toBe('[tooltip][content][/content][description][/description][/tooltip]NASA');
-    });
-
-    it('removes the box at the cursor when the button is active', () => {
-      editor.setValue('a [tooltip][content]x[/content][description]d[/description][/tooltip] b');
-      editor.activeFormats.set(new Set(['tooltip']));
-      (editor as unknown as { cursor: unknown }).cursor = { anchor: { path: [1, 0, 0], offset: 0 }, focus: { path: [1, 0, 0], offset: 0 } };
+    function clickTooltip() {
+      const span = editorEl.querySelector('.wysiwyg-tooltip')!;
+      const text = document.createTreeWalker(span, NodeFilter.SHOW_TEXT).nextNode()!;
+      const range = document.createRange();
+      range.setStart(text, 1);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      span.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       fixture.changeDetectorRef.markForCheck();
       fixture.detectChanges();
-      expect(tooltipButton()!.classList).toContain('toolbar-active');
+    }
 
-      tooltipButton()!.click();
+    const button = (label: string) =>
+      Array.from(panel()!.querySelectorAll('button')).find(b => b.textContent!.trim() === label)!;
+
+    it('inserts a tooltip into the editor', () => {
+      openPanel();
+      fillAndInsert('NASA', 'Space agency');
+
+      expect(editor.getValue()).toBe('[tooltip][content]NASA[/content][description]Space agency[/description][/tooltip]');
+      expect(panel()).toBeNull();
+    });
+
+    it('turns the selected text into a tooltip keeping its formatting', () => {
+      editor.setValue('see [b]NASA[/b] now');
+      (editor as unknown as { cursor: unknown }).cursor = { anchor: { path: [0], offset: 4 }, focus: { path: [0], offset: 8 } };
+
+      component.insertTooltip('NASA', 'Space agency');
+
+      expect(editor.getValue()).toBe('see [tooltip][content][b]NASA[/b][/content][description]Space agency[/description][/tooltip] now');
+    });
+
+    it('opens the panel with only the tooltip text when a tooltip is clicked', () => {
+      editor.setValue('a [tooltip][content]NASA[/content][description]Space [b]agency[/b][/description][/tooltip] b');
+      clickTooltip();
+
+      expect(panel()!.querySelector('textarea')!.value).toBe('Space [b]agency[/b]');
+      expect(panel()!.querySelector('input')!.hidden).toBeTrue();
+      expect(button('Save')).toBeDefined();
+      expect(button('Remove tooltip')).toBeDefined();
+      expect(button('Insert')).toBeUndefined();
+    });
+
+    it('saves a new tooltip text for the whole tooltip', () => {
+      editor.setValue('a [tooltip][content]NA[b]SA[/b][/content][description]old[/description][/tooltip] b');
+      clickTooltip();
+
+      panel()!.querySelector('textarea')!.value = 'new\ntext';
+      button('Save').click();
+      fixture.detectChanges();
+
+      expect(editor.getValue()).toBe('a [tooltip][content]NA[b]SA[/b][/content][description]new\ntext[/description][/tooltip] b');
+      expect(panel()).toBeNull();
+    });
+
+    it('does not touch other text when the tooltip was removed after the click', () => {
+      editor.setValue('a [tooltip][content]x[/content][description]old[/description][/tooltip] b');
+      clickTooltip();
+      editor.setValue('a x b');
+
+      panel()!.querySelector('textarea')!.value = 'new';
+      button('Save').click();
 
       expect(editor.getValue()).toBe('a x b');
+    });
+
+    it('does not save an empty tooltip text', () => {
+      editor.setValue('[tooltip][content]x[/content][description]old[/description][/tooltip]');
+      clickTooltip();
+
+      panel()!.querySelector('textarea')!.value = ' ';
+      button('Save').click();
+
+      expect(editor.getValue()).toBe('[tooltip][content]x[/content][description]old[/description][/tooltip]');
+    });
+
+    it('removes the tooltip and keeps its text', () => {
+      editor.setValue('a [tooltip][content][i]NASA[/i][/content][description]d[/description][/tooltip] b');
+      clickTooltip();
+
+      button('Remove tooltip').click();
+      fixture.detectChanges();
+
+      expect(editor.getValue()).toBe('a [i]NASA[/i] b');
+      expect(panel()).toBeNull();
+    });
+
+    it('opening the panel with the button is insert mode again', () => {
+      editor.setValue('[tooltip][content]x[/content][description]d[/description][/tooltip]');
+      clickTooltip();
+      tooltipButton()!.click(); // closes the edit panel
+      fixture.detectChanges();
+      openPanel();
+
+      expect(panel()!.querySelector('input')!.hidden).toBeFalse();
+      expect(panel()!.querySelector('textarea')!.value).toBe('');
+      expect(button('Insert')).toBeDefined();
+    });
+
+    it('highlights the button inside a tooltip', () => {
+      editor.activeFormats.set(new Set(['tooltip']));
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+
+      expect(tooltipButton()!.classList).toContain('toolbar-active');
     });
   });
 });

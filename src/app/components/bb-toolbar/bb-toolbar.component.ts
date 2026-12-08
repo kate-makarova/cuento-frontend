@@ -57,8 +57,11 @@ export class BbToolbarComponent {
   private audioInsertPos = 0;
   private tooltipSelStart = 0;
   private tooltipSelEnd = 0;
-  /** Prefill of the tooltip panel's visible text: the selected text. */
+  /** Tooltip panel: the visible text (prefilled from the selection) and the tooltip text. */
   tooltipText = signal('');
+  tooltipDescription = signal('');
+  /** The panel edits the tooltip clicked in the WYSIWYG editor (tooltip text only) instead of inserting one. */
+  editingTooltip = signal(false);
 
   proofreadLoading = signal(false);
   proofreadResult = signal<{ text: string; fixes: string[] } | null>(null);
@@ -92,10 +95,9 @@ export class BbToolbarComponent {
     if (this.activeArea === 'audio' && !this.editor && this.textarea) {
       this.audioInsertPos = this.textarea.selectionStart;
     }
-    if (this.activeArea === 'tooltip' && this.textarea) {
-      this.tooltipSelStart = this.textarea.selectionStart;
-      this.tooltipSelEnd = this.textarea.selectionEnd;
-      this.tooltipText.set(this.textarea.value.substring(this.tooltipSelStart, this.tooltipSelEnd));
+    if (this.activeArea === 'tooltip') {
+      this.editingTooltip.set(false);
+      this.prefillTooltip();
     }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
       this.smilesLoaded = true;
@@ -132,20 +134,45 @@ export class BbToolbarComponent {
     this.textarea.setSelectionRange(this.urlSelStart + tag.length, this.urlSelStart + tag.length);
   }
 
-  /** WYSIWYG: inserts a tooltip box, or removes the one at the cursor. Textarea: opens the tooltip panel. */
-  onTooltipClick() {
-    if (!this.editor) {
-      this.toggleArea('tooltip');
-    } else if (this.isFormatActive('tooltip')) {
-      this.editor.unwrapTooltip();
-    } else {
-      this.editor.insertTooltip();
+  private prefillTooltip() {
+    if (this.editor) {
+      this.tooltipText.set(window.getSelection()?.toString() ?? '');
+      this.tooltipDescription.set('');
+    } else if (this.textarea) {
+      this.tooltipSelStart = this.textarea.selectionStart;
+      this.tooltipSelEnd = this.textarea.selectionEnd;
+      this.tooltipText.set(this.textarea.value.substring(this.tooltipSelStart, this.tooltipSelEnd));
+      this.tooltipDescription.set('');
     }
   }
 
-  /** Replaces the textarea selection with a [tooltip]; does nothing until both texts are filled in. */
+  /** Opens the panel to edit the tooltip clicked in the WYSIWYG editor. */
+  editTooltip(description: string) {
+    this.tooltipDescription.set(description);
+    this.editingTooltip.set(true);
+    this.activeArea = 'tooltip';
+  }
+
+  saveTooltip(description: string) {
+    if (!description.trim()) return;
+    this.editor?.updateTooltip(description);
+    this.activeArea = null;
+  }
+
+  removeTooltip() {
+    this.editor?.removeTooltip();
+    this.activeArea = null;
+  }
+
+  /** Replaces the selection with a [tooltip]; does nothing until both texts are filled in. */
   insertTooltip(text: string, description: string) {
-    if (!text.trim() || !description.trim() || !this.textarea) return;
+    if (!text.trim() || !description.trim()) return;
+    if (this.editor) {
+      this.editor.insertTooltip(text, description);
+      this.activeArea = null;
+      return;
+    }
+    if (!this.textarea) return;
     const value = this.textarea.value;
     const tag = `[tooltip][content]${text}[/content][description]${description}[/description][/tooltip]`;
     this.setTextareaValue(this.textarea, value.substring(0, this.tooltipSelStart) + tag + value.substring(this.tooltipSelEnd));
