@@ -7,6 +7,11 @@ on:
       - 'deployments/**'
   workflow_dispatch:
 
+# Shared with monitor.yml: both deploy into /var/www/frontend, so runs must not overlap.
+concurrency:
+  group: frontend-deploy
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -24,7 +29,7 @@ jobs:
         run: npm ci
 
       - name: Build Angular app
-        run: npm run build -- --configuration production
+        run: npm run build
 
       - name: Clear old files (preserving custom styles and uploads)
         uses: appleboy/ssh-action@v1.0.3
@@ -39,8 +44,14 @@ jobs:
               ! -name 'custom_style*' \
               ! -path '/var/www/frontend/reactions' \
               ! -path '/var/www/frontend/reactions/*' \
+              ! -path '/var/www/frontend/avatars' \
+              ! -path '/var/www/frontend/avatars/*' \
+              ! -path '/var/www/frontend/assets' \
+              ! -path '/var/www/frontend/assets/*' \
               -delete
             mkdir -p /var/www/frontend/reactions
+            mkdir -p /var/www/frontend/avatars
+            mkdir -p /var/www/frontend/assets
 
       - name: Deploy to temporary staging
         uses: appleboy/scp-action@v0.1.7
@@ -64,3 +75,5 @@ jobs:
             chown -R www-data:www-data /var/www/frontend
             chmod -R 775 /var/www/frontend
             rm -rf /tmp/frontend_staging
+            grep -v '^PROJECT_NAME=' /etc/environment > /tmp/env.tmp && mv /tmp/env.tmp /etc/environment || true
+            echo 'PROJECT_NAME=dominion' >> /etc/environment
