@@ -201,6 +201,16 @@ export interface PanelReloadEvent {
   panel_name: string;
 }
 
+export interface ReactionDeletedEvent {
+  type: 'reaction_deleted';
+  msg_id?: number;
+  data: {
+    post_id: number;
+    reaction_id: number;
+    user_id: number;
+  };
+}
+
 export interface ReactionCreatedEvent {
   type: 'reaction_created';
   msg_id?: number;
@@ -292,4 +302,4 @@ export interface PongEvent {
   msg_id?: number;
 }
 
-export type WebSocketEvent = TopicCreatedEvent | PostCreatedEvent | PostUpdatedEvent | NotificationEvent | TopicViewersUpdateEvent | DirectMessageCreatedEvent | ActiveUsersUpdateEvent | ActiveUsersActivityUpdateEvent | PanelReloadEvent | ReactionCreatedEvent | HealthUpdateEvent | UserRefreshRequiredEvent | DraftUpdatedEvent | AiMessageEvent | AiTaskDoneEvent | AiQueuePositionEvent | AiErrorEvent | PageChangedEvent | PongEvent | TopicFullEvent;
+export type WebSocketEvent = TopicCreatedEvent | PostCreatedEvent | PostUpdatedEvent | NotificationEvent | TopicViewersUpdateEvent | DirectMessageCreatedEvent | ActiveUsersUpdateEvent | ActiveUsersActivityUpdateEvent | PanelReloadEvent | ReactionCreatedEvent | ReactionDeletedEvent | HealthUpdateEvent | UserRefreshRequiredEvent | DraftUpdatedEvent | AiMessageEvent | AiTaskDoneEvent | AiQueuePositionEvent | AiErrorEvent | PageChangedEvent | PongEvent | TopicFullEvent;
