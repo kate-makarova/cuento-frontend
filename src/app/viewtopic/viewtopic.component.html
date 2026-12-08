@@ -248,6 +248,15 @@
                 <div class="reaction-chip">
                   <img [src]="'/reactions/' + reaction.url" class="reaction-img" alt="" />
                   <span class="reaction-count">{{ reaction.number }}</span>
+                  @if (ownReactionKeys().has(post.id + ':' + reaction.reaction_id)) {
+                    <button
+                      type="button"
+                      class="reaction-remove-btn"
+                      (click)="removeReaction(post.id, reaction.reaction_id)"
+                      title="Remove reaction"
+                      i18n-title="@@viewtopic.removeReaction"
+                    >×</button>
+                  }
                   <div class="reaction-tooltip">
                     @for (user of reaction.users; track user.id) {
                       <a [routerLink]="['/profile', user.id]">{{ user.name }}</a>
