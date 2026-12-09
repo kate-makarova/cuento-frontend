@@ -2,16 +2,16 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
-import { ChronologyService } from '../services/chronology.service';
+import { ChronologyService, removeChronologyEvent } from '../services/chronology.service';
 import { ChronologyEventFormModalComponent } from '../components/chronology-event-form-modal/chronology-event-form-modal.component';
 import { ChronologyFormModalComponent } from '../components/chronology-form-modal/chronology-form-modal.component';
+import { ChronologyEventItemComponent } from '../components/chronology-event-item/chronology-event-item.component';
 import { Chronology, ChronologyEvent, ChronologyOrder } from '../models/Chronology';
-import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
-import { RouterLinksDirective } from '../directives/router-links.directive';
 
-/** What the event modal is open for: a new event (event null) or an existing one. */
+/** What the event modal is open for: a new event (event null) or an existing one, and the group it goes in. */
 interface EventFormTarget {
   event: ChronologyEvent | null;
+  parentId: number | null;
 }
 
 /** A chronology rendered as a timeline, newest first unless the URL says ?order=asc. */
@@ -19,7 +19,7 @@ interface EventFormTarget {
   selector: 'app-chronology-timeline',
   standalone: true,
   host: { class: 'pun-page' },
-  imports: [RouterLink, RouterLinksDirective, SafeHtmlPipe, ChronologyEventFormModalComponent, ChronologyFormModalComponent],
+  imports: [RouterLink, ChronologyEventItemComponent, ChronologyEventFormModalComponent, ChronologyFormModalComponent],
   templateUrl: './chronology-timeline.component.html',
   styleUrl: './chronology-timeline.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,12 +39,17 @@ export class ChronologyTimelineComponent implements OnInit {
   error = signal('');
   eventForm = signal<EventFormTarget | null>(null);
   showChronologyForm = signal(false);
+  /** Edit buttons are hidden until the editor switches edit mode on. */
+  editMode = signal(false);
+  /** Event groups the reader has expanded; all start collapsed. */
+  openGroups = signal<ReadonlySet<number>>(new Set());
 
   private page = 1;
   /** Bumped on every reload, so a page that arrives after the order changed is dropped. */
   private generation = 0;
 
   canEdit = computed(() => this.chronology()?.can_edit ?? false);
+  showEditActions = computed(() => this.canEdit() && this.editMode());
   isEmpty = computed(() => !this.loading() && this.events().length === 0);
 
   ngOnInit() {
@@ -112,8 +117,30 @@ export class ChronologyTimelineComponent implements OnInit {
     this.loadEvents(this.chronologyId());
   }
 
-  openEventForm(event: ChronologyEvent | null) {
-    this.eventForm.set({ event });
+  toggleEditMode() {
+    this.editMode.update(on => !on);
+  }
+
+  toggleGroup(id: number) {
+    this.openGroups.update(open => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  openEventForm(event: ChronologyEvent | null, parentId: number | null) {
+    this.eventForm.set({ event, parentId });
+  }
+
+  editEvent(event: ChronologyEvent) {
+    this.openEventForm(event, event.parent_event_group);
+  }
+
+  /** Opens the form for a new event inside the group, and expands the group so the event shows once saved. */
+  addNestedEvent(group: ChronologyEvent) {
+    this.openGroups.update(open => new Set(open).add(group.id));
+    this.openEventForm(null, group.id);
   }
 
   onEventSaved() {
@@ -122,9 +149,12 @@ export class ChronologyTimelineComponent implements OnInit {
   }
 
   deleteEvent(event: ChronologyEvent) {
-    if (!confirm($localize`:@@chronologyTimeline.confirmDeleteEvent:Delete this event?`)) return;
+    const question = event.is_event_group
+      ? $localize`:@@chronologyTimeline.confirmDeleteGroup:Delete this group and every event inside it?`
+      : $localize`:@@chronologyTimeline.confirmDeleteEvent:Delete this event?`;
+    if (!confirm(question)) return;
     this.chronologyService.deleteEvent(event.id).subscribe({
-      next: () => this.events.update(list => list.filter(e => e.id !== event.id)),
+      next: () => this.events.update(list => removeChronologyEvent(list, event.id)),
       error: err => this.error.set(err?.error?.error ?? $localize`:@@chronologyTimeline.deleteFailed:Could not delete.`),
     });
   }

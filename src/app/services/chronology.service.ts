@@ -6,6 +6,8 @@ import { CalendarOption, CalendarSetting } from '../models/Calendar';
 import { FieldTemplate, TemplateConfig } from '../models/FieldTemplate';
 import {
   Chronology,
+  ChronologyEvent,
+  ChronologyEventGroup,
   ChronologyEventInputs,
   ChronologyEventMode,
   ChronologyEventPage,
@@ -19,6 +21,9 @@ import {
   FreeFormatDateValue,
 } from '../models/Chronology';
 
+/** The deepest level an event can sit at (top level is 0): events nest three levels deep. */
+export const CHRONOLOGY_MAX_EVENT_LEVEL = 2;
+
 /** The values the event form collects, before they become a request. */
 export interface ChronologyEventFormValues {
   mode: ChronologyEventMode;
@@ -27,14 +32,24 @@ export interface ChronologyEventFormValues {
   date: string;
   description: string;
   characterIds: number[];
+  overrideDescription: boolean;
+  isEventGroup: boolean;
+  parentEventGroup: number | null;
+}
+
+/** A parent the event form offers, labelled with its depth. */
+export interface ParentGroupOption {
+  id: number;
+  label: string;
 }
 
 /**
- * Which inputs the event form shows. A manual event needs all of them. An event linked to a
- * scene takes its title and characters from the scene, and asks for a date or description only
- * where the scene does not provide one; until a scene is picked (values null) it asks for nothing.
+ * Which inputs the event form shows. A manual event (an event group is always one) needs all
+ * of them. An event linked to a scene takes its title and characters from the scene, and asks
+ * for a date or description only where the scene does not provide one, or for the description
+ * when it overrides the scene's; until a scene is picked (values null) it asks for nothing.
  */
-export function chronologyEventInputs(mode: ChronologyEventMode, values: EpisodeEventValues | null): ChronologyEventInputs {
+export function chronologyEventInputs(mode: ChronologyEventMode, values: EpisodeEventValues | null, overrideDescription: boolean): ChronologyEventInputs {
   if (mode === 'manual') {
     return { title: true, characters: true, date: true, description: true };
   }
@@ -42,8 +57,33 @@ export function chronologyEventInputs(mode: ChronologyEventMode, values: Episode
     title: false,
     characters: false,
     date: values !== null && !values.date,
-    description: values !== null && !values.description,
+    description: values !== null && (!values.description || overrideDescription),
   };
+}
+
+/**
+ * The groups an event can be moved into: not the event itself or a group nested in it, and only
+ * groups deep enough to leave room (a group needs a level below it for its own events).
+ */
+export function parentGroupOptions(groups: ChronologyEventGroup[], eventId: number | null, isEventGroup: boolean): ParentGroupOption[] {
+  const parentOf = new Map(groups.map(g => [g.id, g.parent_event_group]));
+  const insideEvent = (id: number | null): boolean => {
+    for (let cur = id; cur !== null && cur !== undefined; cur = parentOf.get(cur) ?? null) {
+      if (cur === eventId) return true;
+    }
+    return false;
+  };
+  const maxParentLevel = CHRONOLOGY_MAX_EVENT_LEVEL - (isEventGroup ? 2 : 1);
+  return groups
+    .filter(g => g.level <= maxParentLevel && !insideEvent(g.id))
+    .map(g => ({ id: g.id, label: '— '.repeat(g.level) + g.title }));
+}
+
+/** The event tree without the event id (and whatever was nested in it). */
+export function removeChronologyEvent(events: ChronologyEvent[], id: number): ChronologyEvent[] {
+  return events
+    .filter(e => e.id !== id)
+    .map(e => ({ ...e, children: removeChronologyEvent(e.children, id) }));
 }
 
 /** Parses the free-format date input's serialized value; an empty or broken value means no date. */
@@ -65,6 +105,9 @@ export function buildChronologyEventRequest(form: ChronologyEventFormValues, inp
     date: inputs.date ? parseFreeFormatDate(form.date) : null,
     description: inputs.description ? form.description.trim() : '',
     character_ids: inputs.characters ? form.characterIds : [],
+    override_description: form.mode === 'episode' && form.overrideDescription,
+    is_event_group: form.mode === 'manual' && form.isEventGroup,
+    parent_event_group: form.parentEventGroup,
   };
 }
 
@@ -115,6 +158,10 @@ export class ChronologyService {
 
   deleteEvent(eventId: number): Observable<{ id: number }> {
     return this.api.post<{ id: number }>(`chronology-event/delete/${eventId}`, {});
+  }
+
+  eventGroups(chronologyId: number): Observable<ChronologyEventGroup[]> {
+    return this.api.get<{ groups: ChronologyEventGroup[] }>(`chronology/${chronologyId}/event-groups`).pipe(map(res => res.groups));
   }
 
   episodeValues(chronologyId: number, episodeId: number): Observable<EpisodeEventValues> {

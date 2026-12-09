@@ -6,23 +6,7 @@ import { of } from 'rxjs';
 import { ChronologyTimelineComponent } from './chronology-timeline.component';
 import { ApiService } from '../services/api.service';
 import { Chronology, ChronologyEvent } from '../models/Chronology';
-
-function makeEvent(id: number, overrides: Partial<ChronologyEvent> = {}): ChronologyEvent {
-  return {
-    id,
-    episode_id: null,
-    topic_id: null,
-    title: `Event ${id}`,
-    date_text: `May ${id}, 1200`,
-    description_html: `<p>About ${id}</p>`,
-    characters: [],
-    manual_date: null,
-    manual_description: null,
-    date_from_episode: false,
-    description_from_episode: false,
-    ...overrides,
-  };
-}
+import { makeChronologyEvent } from '../services/chronology.testing';
 
 describe('ChronologyTimelineComponent', () => {
   let chronology: Chronology;
@@ -47,6 +31,7 @@ describe('ChronologyTimelineComponent', () => {
         if (endpoint === 'calendar/1') {
           return of({ id: 1, name: 'Years', free_format_date: { format_strings: ['$0'], placeholders: [{ type: 'number', name: 'year', position: 0, is_nullable: false }] } });
         }
+        if (endpoint === 'chronology/5/event-groups') return of({ groups: [{ id: 7, title: 'War', level: 0, parent_event_group: null }] });
         return of([]);
       },
       post: () => of({ id: 1 }),
@@ -69,7 +54,7 @@ describe('ChronologyTimelineComponent', () => {
   }
 
   it('shows the timeline newest first by default', async () => {
-    eventPages.push({ events: [makeEvent(2), makeEvent(1)], has_more: false });
+    eventPages.push({ events: [makeChronologyEvent(2), makeChronologyEvent(1)], has_more: false });
     await harness.navigateByUrl('/chronology/5');
 
     expect(el().querySelector('h1')!.textContent).toContain('Ages of the Realm');
@@ -92,7 +77,7 @@ describe('ChronologyTimelineComponent', () => {
   });
 
   it('appends the next page on "Load more"', async () => {
-    eventPages.push({ events: [makeEvent(3)], has_more: true }, { events: [makeEvent(4)], has_more: false });
+    eventPages.push({ events: [makeChronologyEvent(3)], has_more: true }, { events: [makeChronologyEvent(4)], has_more: false });
     await harness.navigateByUrl('/chronology/5');
 
     (el().querySelector('.chronology-load-more') as HTMLButtonElement).click();
@@ -105,7 +90,7 @@ describe('ChronologyTimelineComponent', () => {
 
   it('links a scene event to its topic and lists characters', async () => {
     eventPages.push({
-      events: [makeEvent(1, { episode_id: 8, topic_id: 40, title: 'The Siege', characters: [{ id: 3, name: 'Hero', avatar: null }] })],
+      events: [makeChronologyEvent(1, { episode_id: 8, topic_id: 40, title: 'The Siege', characters: [{ id: 3, name: 'Hero', avatar: null }] })],
       has_more: false,
     });
     await harness.navigateByUrl('/chronology/5');
@@ -116,23 +101,73 @@ describe('ChronologyTimelineComponent', () => {
     expect(el().querySelector('.chronology-event-characters')!.textContent).toContain('Hero');
   });
 
-  it('hides edit controls from viewers who cannot edit', async () => {
-    eventPages.push({ events: [makeEvent(1)], has_more: false });
+  function click(selector: string) {
+    (el().querySelector(selector) as HTMLButtonElement).click();
+    harness.detectChanges();
+  }
+
+  it('hides edit controls, and the edit mode switch, from viewers who cannot edit', async () => {
+    eventPages.push({ events: [makeChronologyEvent(1)], has_more: false });
     await harness.navigateByUrl('/chronology/5');
 
+    expect(el().querySelector('.chronology-edit-mode')).toBeNull();
     expect(el().querySelector('.chronology-add-event')).toBeNull();
     expect(el().querySelector('.chronology-event-actions')).toBeNull();
   });
 
-  it('shows edit controls and opens the event form for editors', async () => {
+  it('keeps edit controls hidden from editors until edit mode is on', async () => {
     chronology.can_edit = true;
-    eventPages.push({ events: [makeEvent(1)], has_more: false });
+    eventPages.push({ events: [makeChronologyEvent(1)], has_more: false });
     await harness.navigateByUrl('/chronology/5');
 
+    expect(el().querySelector('.chronology-edit-mode')!.textContent).toContain('Edit mode');
+    expect(el().querySelector('.chronology-add-event')).toBeNull();
+    expect(el().querySelector('.chronology-edit')).toBeNull();
+    expect(el().querySelector('.chronology-delete')).toBeNull();
+    expect(el().querySelector('.chronology-event-actions')).toBeNull();
+    expect(el().querySelector('.chronology-order')).not.toBeNull();
+
+    click('.chronology-edit-mode');
+    expect(el().querySelector('.chronology-edit-mode')!.textContent).toContain('Done editing');
     expect(el().querySelector('.chronology-event-actions')).not.toBeNull();
-    (el().querySelector('.chronology-add-event') as HTMLButtonElement).click();
-    harness.detectChanges();
+    expect(el().querySelector('.chronology-delete')).not.toBeNull();
+
+    click('.chronology-add-event');
     expect(el().querySelector('app-chronology-event-form-modal')).not.toBeNull();
+
+    click('.chronology-edit-mode');
+    expect(el().querySelector('.chronology-event-actions')).toBeNull();
+  });
+
+  it('opens the event form inside a group from "Add nested event", and expands the group', async () => {
+    chronology.can_edit = true;
+    eventPages.push({ events: [makeChronologyEvent(7, { is_event_group: true, title: 'War' })], has_more: false });
+    await harness.navigateByUrl('/chronology/5');
+    click('.chronology-edit-mode');
+
+    click('.chronology-add-nested');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(el().querySelector('.chronology-group-content')).not.toBeNull();
+    const parent = el().querySelector('#chronology-event-parent') as HTMLSelectElement;
+    expect(parent.selectedOptions[0].textContent).toContain('War');
+  });
+
+  it('drops a deleted nested event from its group', async () => {
+    chronology.can_edit = true;
+    spyOn(window, 'confirm').and.returnValue(true);
+    const war = makeChronologyEvent(7, { is_event_group: true, title: 'War', children: [makeChronologyEvent(8, { parent_event_group: 7, level: 1 })] });
+    eventPages.push({ events: [war], has_more: false });
+    await harness.navigateByUrl('/chronology/5');
+    click('.chronology-edit-mode');
+    click('.chronology-group-header');
+    expect(titles()).toEqual(['Event 8']);
+
+    click('.chronology-group-content .chronology-event-delete');
+
+    expect(titles()).toEqual([]);
+    expect(el().querySelector('.chronology-group-empty')).not.toBeNull();
   });
 
   it('says when there are no events', async () => {

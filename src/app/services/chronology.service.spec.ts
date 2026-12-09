@@ -8,26 +8,39 @@ import {
   buildChronologyEventRequest,
   chronologyEventInputs,
   episodeFieldsFor,
+  parentGroupOptions,
   parseFreeFormatDate,
+  removeChronologyEvent,
 } from './chronology.service';
+import { makeChronologyEvent } from './chronology.testing';
 import { FieldTemplate } from '../models/FieldTemplate';
+import { ChronologyEvent, ChronologyEventGroup } from '../models/Chronology';
 
 describe('chronologyEventInputs', () => {
   it('asks for everything for a manual event', () => {
-    expect(chronologyEventInputs('manual', null)).toEqual({ title: true, characters: true, date: true, description: true });
+    expect(chronologyEventInputs('manual', null, false)).toEqual({ title: true, characters: true, date: true, description: true });
   });
 
   it('asks for nothing until a scene is picked', () => {
-    expect(chronologyEventInputs('episode', null)).toEqual({ title: false, characters: false, date: false, description: false });
+    expect(chronologyEventInputs('episode', null, false)).toEqual({ title: false, characters: false, date: false, description: false });
   });
 
   it('asks only for what the scene does not provide', () => {
-    expect(chronologyEventInputs('episode', { date: false, description: true }))
+    expect(chronologyEventInputs('episode', { date: false, description: true }, false))
       .toEqual({ title: false, characters: false, date: true, description: false });
-    expect(chronologyEventInputs('episode', { date: true, description: false }))
+    expect(chronologyEventInputs('episode', { date: true, description: false }, false))
       .toEqual({ title: false, characters: false, date: false, description: true });
-    expect(chronologyEventInputs('episode', { date: true, description: true }))
+    expect(chronologyEventInputs('episode', { date: true, description: true }, false))
       .toEqual({ title: false, characters: false, date: false, description: false });
+  });
+
+  it('asks for the description when the event overrides the scene\'s', () => {
+    expect(chronologyEventInputs('episode', { date: true, description: true }, true))
+      .toEqual({ title: false, characters: false, date: false, description: true });
+  });
+
+  it('ignores the override until a scene is picked', () => {
+    expect(chronologyEventInputs('episode', null, true).description).toBeFalse();
   });
 });
 
@@ -52,27 +65,89 @@ describe('buildChronologyEventRequest', () => {
     date: '{"format_string":"{year}","placeholders":{"year":1200}}',
     description: ' It happened ',
     characterIds: [1, 2],
+    overrideDescription: true,
+    isEventGroup: false,
+    parentEventGroup: 4,
   };
 
   it('sends every value of a manual event, trimmed, and no scene', () => {
-    expect(buildChronologyEventRequest(form, chronologyEventInputs('manual', null))).toEqual({
+    expect(buildChronologyEventRequest(form, chronologyEventInputs('manual', null, false))).toEqual({
       episode_id: null,
       title: 'Battle',
       date: { format_string: '{year}', placeholders: { year: 1200 } },
       description: 'It happened',
       character_ids: [1, 2],
+      override_description: false,
+      is_event_group: false,
+      parent_event_group: 4,
     });
+  });
+
+  it('sends a group as a manual event with the group flag', () => {
+    const group = { ...form, isEventGroup: true, parentEventGroup: null };
+    expect(buildChronologyEventRequest(group, chronologyEventInputs('manual', null, false)))
+      .toEqual(jasmine.objectContaining({ episode_id: null, is_event_group: true, parent_event_group: null }));
   });
 
   it('sends only the scene and the inputs shown for a linked event', () => {
     const linked = { ...form, mode: 'episode' as const };
-    expect(buildChronologyEventRequest(linked, chronologyEventInputs('episode', { date: false, description: true }))).toEqual({
+    expect(buildChronologyEventRequest(linked, chronologyEventInputs('episode', { date: false, description: true }, false))).toEqual({
       episode_id: 9,
       title: '',
       date: { format_string: '{year}', placeholders: { year: 1200 } },
       description: '',
       character_ids: [],
+      override_description: true,
+      is_event_group: false,
+      parent_event_group: 4,
     });
+  });
+
+  it('sends the overriding description of a linked event', () => {
+    const linked = { ...form, mode: 'episode' as const };
+    const request = buildChronologyEventRequest(linked, chronologyEventInputs('episode', { date: true, description: true }, true));
+    expect(request.description).toBe('It happened');
+    expect(request.override_description).toBeTrue();
+  });
+});
+
+describe('parentGroupOptions', () => {
+  // War (0) > Siege (1); Peace (0)
+  const groups: ChronologyEventGroup[] = [
+    { id: 1, title: 'War', level: 0, parent_event_group: null },
+    { id: 2, title: 'Siege', level: 1, parent_event_group: 1 },
+    { id: 3, title: 'Peace', level: 0, parent_event_group: null },
+  ];
+  const ids = (options: { id: number }[]) => options.map(o => o.id);
+
+  it('offers every group with room to an event, labelled by depth', () => {
+    expect(parentGroupOptions(groups, null, false)).toEqual([
+      { id: 1, label: 'War' }, { id: 2, label: '— Siege' }, { id: 3, label: 'Peace' },
+    ]);
+  });
+
+  it('offers a group only top-level groups, so its own events stay within three levels', () => {
+    expect(ids(parentGroupOptions(groups, null, true))).toEqual([1, 3]);
+  });
+
+  it('leaves out the edited group and the groups inside it', () => {
+    expect(ids(parentGroupOptions(groups, 1, true))).toEqual([3]);
+    expect(ids(parentGroupOptions(groups, 2, true))).toEqual([1, 3]);
+  });
+});
+
+describe('removeChronologyEvent', () => {
+  const tree: ChronologyEvent[] = [
+    makeChronologyEvent(1, { is_event_group: true, children: [makeChronologyEvent(2), makeChronologyEvent(3)] }),
+    makeChronologyEvent(4),
+  ];
+
+  it('removes a top-level event', () => {
+    expect(removeChronologyEvent(tree, 4).map(e => e.id)).toEqual([1]);
+  });
+
+  it('removes a nested event and keeps its siblings', () => {
+    expect(removeChronologyEvent(tree, 2)[0].children.map(e => e.id)).toEqual([3]);
   });
 });
 
