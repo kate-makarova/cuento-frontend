@@ -7,41 +7,72 @@
     }
 
     <form ngNoForm (submit)="submit($event)">
-      <div class="form-group chronology-event-mode">
-        <label>
-          <input type="radio" name="mode" value="manual" [checked]="mode() === 'manual'" (change)="setMode('manual')" />
-          <ng-container i18n="@@chronologyEventForm.modeManual">Enter by hand</ng-container>
-        </label>
-        <label>
-          <input type="radio" name="mode" value="episode" [checked]="mode() === 'episode'" (change)="setMode('episode')" />
-          <ng-container i18n="@@chronologyEventForm.modeEpisode">Link a scene</ng-container>
-        </label>
+      <div class="form-group">
+        <label for="chronology-event-parent" i18n="@@chronologyEventForm.parentGroup">Parent group</label>
+        <select id="chronology-event-parent" name="parentEventGroup"
+                [ngModel]="parentEventGroup()" (ngModelChange)="parentEventGroup.set($event)">
+          <option [ngValue]="null" i18n="@@chronologyEventForm.topLevel">None (top level)</option>
+          @for (option of parentOptions(); track option.id) {
+            <option [ngValue]="option.id">{{ option.label }}</option>
+          }
+        </select>
       </div>
 
-      @if (mode() === 'episode') {
-        <div class="form-group">
-          <label for="chronology-event-episode" i18n="@@chronologyEventForm.episode">Scene</label>
-          @if (episode(); as picked) {
-            <div class="chronology-picked">
-              <span class="chronology-picked-name">{{ picked.name }}</span>
-              <button type="button" class="button" (click)="clearEpisode()" i18n="@@chronologyEventForm.changeEpisode">Change</button>
-            </div>
-          } @else {
-            <input id="chronology-event-episode" type="text" name="episodeTerm" autocomplete="off"
-                   [ngModel]="episodeTerm()" (ngModelChange)="onEpisodeTerm($event)"
-                   placeholder="Search scenes..." i18n-placeholder="@@chronologyEventForm.searchEpisodes" />
-            @if (episodeSuggestions().length > 0) {
-              <ul class="autocomplete-list">
-                @for (item of episodeSuggestions(); track item.id) {
-                  <li (click)="selectEpisode(item)">{{ item.name }}</li>
-                }
-              </ul>
-            }
-          }
-          @if (episodeProvidesAll()) {
-            <p class="chronology-hint" i18n="@@chronologyEventForm.episodeProvidesAll">The date, description and characters come from the scene.</p>
-          }
+      <div class="form-group chronology-event-group-toggle">
+        <label>
+          <input type="checkbox" name="isEventGroup" [disabled]="groupLocked()"
+                 [ngModel]="isEventGroup()" (ngModelChange)="setEventGroup($event)" />
+          <ng-container i18n="@@chronologyEventForm.isEventGroup">Event group (holds other events)</ng-container>
+        </label>
+        @if (groupLocked()) {
+          <p class="chronology-hint" i18n="@@chronologyEventForm.groupLocked">This group still has events inside, so it stays a group.</p>
+        }
+      </div>
+
+      @if (!isEventGroup()) {
+        <div class="form-group chronology-event-mode">
+          <label>
+            <input type="radio" name="mode" value="manual" [checked]="mode() === 'manual'" (change)="setMode('manual')" />
+            <ng-container i18n="@@chronologyEventForm.modeManual">Enter by hand</ng-container>
+          </label>
+          <label>
+            <input type="radio" name="mode" value="episode" [checked]="mode() === 'episode'" (change)="setMode('episode')" />
+            <ng-container i18n="@@chronologyEventForm.modeEpisode">Link a scene</ng-container>
+          </label>
         </div>
+
+        @if (mode() === 'episode') {
+          <div class="form-group">
+            <label for="chronology-event-episode" i18n="@@chronologyEventForm.episode">Scene</label>
+            @if (episode(); as picked) {
+              <div class="chronology-picked">
+                <span class="chronology-picked-name">{{ picked.name }}</span>
+                <button type="button" class="button" (click)="clearEpisode()" i18n="@@chronologyEventForm.changeEpisode">Change</button>
+              </div>
+            } @else {
+              <input id="chronology-event-episode" type="text" name="episodeTerm" autocomplete="off"
+                     [ngModel]="episodeTerm()" (ngModelChange)="onEpisodeTerm($event)"
+                     placeholder="Search scenes..." i18n-placeholder="@@chronologyEventForm.searchEpisodes" />
+              @if (episodeSuggestions().length > 0) {
+                <ul class="autocomplete-list">
+                  @for (item of episodeSuggestions(); track item.id) {
+                    <li (click)="selectEpisode(item)">{{ item.name }}</li>
+                  }
+                </ul>
+              }
+            }
+            @if (episodeProvidesAll()) {
+              <p class="chronology-hint" i18n="@@chronologyEventForm.episodeProvidesAll">The date, description and characters come from the scene.</p>
+            }
+            @if (canOverrideDescription()) {
+              <label class="chronology-override">
+                <input type="checkbox" name="overrideDescription"
+                       [ngModel]="overrideDescription()" (ngModelChange)="overrideDescription.set($event)" />
+                <ng-container i18n="@@chronologyEventForm.overrideDescription">Use my own description instead of the scene's</ng-container>
+              </label>
+            }
+          </div>
+        }
       }
 
       @if (inputs().title) {
@@ -54,7 +85,11 @@
 
       @if (inputs().date) {
         <div class="form-group">
-          <label i18n="@@chronologyEventForm.date">Date</label>
+          @if (isEventGroup()) {
+            <label i18n="@@chronologyEventForm.startDate">Start date</label>
+          } @else {
+            <label i18n="@@chronologyEventForm.date">Date</label>
+          }
           @if (mode() === 'episode') {
             <p class="chronology-hint" i18n="@@chronologyEventForm.dateNeeded">The scene has no date in this chronology's calendar, so enter it here.</p>
           }
@@ -66,8 +101,11 @@
       @if (inputs().description) {
         <div class="form-group">
           <label for="chronology-event-description" i18n="@@chronologyEventForm.description">Description</label>
-          @if (mode() === 'episode') {
+          @if (descriptionNeededHint()) {
             <p class="chronology-hint" i18n="@@chronologyEventForm.descriptionNeeded">The scene has no description for this chronology, so enter it here.</p>
+          }
+          @if (isEventGroup()) {
+            <p class="chronology-hint" i18n="@@chronologyEventForm.descriptionOptional">Optional for a group.</p>
           }
           <textarea id="chronology-event-description" name="description" rows="5"
                     [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>

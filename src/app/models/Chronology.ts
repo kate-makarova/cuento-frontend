@@ -40,6 +40,19 @@ export interface ChronologyEvent {
   manual_description: string | null;
   date_from_episode: boolean;
   description_from_episode: boolean;
+  override_description: boolean;
+  is_event_group: boolean;
+  parent_event_group: number | null;
+  level: number;
+  children: ChronologyEvent[];
+}
+
+/** An event group as the event form offers it for a parent. */
+export interface ChronologyEventGroup {
+  id: number;
+  title: string;
+  level: number;
+  parent_event_group: number | null;
 }
 
 export interface ChronologyEventPage {
@@ -63,6 +76,9 @@ export interface ChronologyEventRequest {
   date: FreeFormatDateValue | null;
   description: string;
   character_ids: number[];
+  override_description: boolean;
+  is_event_group: boolean;
+  parent_event_group: number | null;
 }
 
 /** Which event values a linked scene provides for a chronology. */
