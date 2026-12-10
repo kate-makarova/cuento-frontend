@@ -11,18 +11,12 @@ type SaveState = 'idle' | 'loading' | 'success' | 'error';
 interface SettingGroup {
   legend: string;
   names: string[];
-  superuserOnly?: boolean;
 }
 
 const GENERAL_SETTING_GROUPS: SettingGroup[] = [
   {
     legend: $localize`:@@adminSettings.groupGeneral:General`,
     names: ['site_name', 'domain', 'posts_per_page', 'visual_navlinks_after_header_panel', 'global_free_format_date_id', 'user_avatar_width', 'user_avatar_height', 'user_avatar_less', 'character_avatar_width', 'character_avatar_height'],
-  },
-  {
-    legend: $localize`:@@adminSettings.groupGithub:GitHub`,
-    names: ['github_owner', 'github_repo', 'github_branch', 'github_token'],
-    superuserOnly: true,
   },
   {
     legend: $localize`:@@adminSettings.groupAutoArchiving:Auto archiving`,
@@ -75,11 +69,6 @@ const SETTING_LABELS: Record<string, string> = {
   character_avatar_width: $localize`:@@adminSettings.character_avatar_width:Character sheet avatar width`,
   character_avatar_height: $localize`:@@adminSettings.character_avatar_height:Character sheet avatar height`,
 
-  github_owner: $localize`:@@adminSettings.github_owner:Owner`,
-  github_repo: $localize`:@@adminSettings.github_repo:Repository`,
-  github_branch: $localize`:@@adminSettings.github_branch:Branch`,
-  github_token: $localize`:@@adminSettings.github_token:Token`,
-
   auto_archiving_enabled: $localize`:@@adminSettings.auto_archiving_enabled:Enabled`,
   auto_archiving_days: $localize`:@@adminSettings.auto_archiving_days:Days until archiving`,
   auto_archiving_show_page_link: $localize`:@@adminSettings.auto_archiving_show_page_link:Show page link`,
@@ -130,17 +119,15 @@ export class AdminSettingsComponent implements OnInit {
 
   get generalSettingGroups(): Array<{ legend: string; settings: Setting[]; saveState: ReturnType<typeof signal<SaveState>> }> {
     const all = this.settings();
-    const superuser = this.isSuperuser();
     return GENERAL_SETTING_GROUPS
       .map((group, i) => ({
         legend: group.legend,
-        superuserOnly: group.superuserOnly ?? false,
         saveState: this.groupSaveStates[i],
         settings: group.names
           .map(name => all.find(s => s.setting_name === name))
           .filter((s): s is Setting => s != null),
       }))
-      .filter(g => g.settings.length > 0 && (!g.superuserOnly || superuser));
+      .filter(g => g.settings.length > 0);
   }
 
   get superadminSettings(): Setting[] {

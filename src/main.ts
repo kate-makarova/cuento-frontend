@@ -1,23 +1,21 @@
 /// <reference types="@angular/localize" />
 
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, LOCALE_ID } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
-import { loadTranslations } from '@angular/localize';
-import { registerLocaleData } from '@angular/common';
 import { createCustomElement } from '@angular/elements';
 import { PostInsertComponent } from './app/components/post-insert/post-insert.component';
 import { SpoilerBoxComponent } from './app/components/spoiler-box/spoiler-box.component';
 import { QuoteBoxComponent } from './app/components/quote-box/quote-box.component';
 import { TooltipBoxComponent } from './app/components/tooltip-box/tooltip-box.component';
-import { LOCALES } from './locale_config';
+import { AngularLocaleLoaders, activateLocale, chooseLocale, readRuntimeLocales } from './app/runtime-locales/runtime-locales';
 import { RUNTIME_TEMPLATES, prepareRuntimeTemplates, readRuntimeTemplates } from './app/runtime-templates/runtime-templates';
 import { HEADER_OVERRIDABLE } from './app/components/header/header.component';
 
 // Explicit static imports so esbuild bundles only what's listed here.
-// The backend writes angularLocale as a string key into this map.
-const ANGULAR_LOCALES: Record<string, () => Promise<any>> = {
+// The backend names one of these keys as a locale's angularLocale.
+const ANGULAR_LOCALES: AngularLocaleLoaders = {
   'ru': () => import('@angular/common/locales/ru'),
   'zh': () => import('@angular/common/locales/zh'),
   'zh-Hans': () => import('@angular/common/locales/zh-Hans'),
@@ -35,21 +33,12 @@ const ANGULAR_LOCALES: Record<string, () => Promise<any>> = {
   'ar': () => import('@angular/common/locales/ar'),
 };
 
-function detectGuestLocale(): string | null {
-  const languages: readonly string[] = navigator.languages?.length ? navigator.languages : [navigator.language];
-  for (const lang of languages) {
-    const match = LOCALES.find(def => def.langPrefixes.some(p => lang.startsWith(p)));
-    if (match) return match.code;
-  }
-  return null;
-}
-
 const storedLocale = localStorage.getItem('locale');
-const locale = storedLocale ?? detectGuestLocale();
+const browserLanguages: readonly string[] = navigator.languages?.length ? navigator.languages : [navigator.language];
+const locale = chooseLocale(readRuntimeLocales(window.__cuentoLocales), storedLocale, browserLanguages);
 if (!storedLocale && locale) {
-  localStorage.setItem('locale', locale);
+  localStorage.setItem('locale', locale.code);
 }
-const locDef = LOCALES.find(d => d.code === locale);
 
 function registerCustomElements(appRef: ApplicationRef): void {
   const PostInsertElement = createCustomElement(PostInsertComponent, { injector: appRef.injector });
@@ -65,28 +54,20 @@ function registerCustomElements(appRef: ApplicationRef): void {
   customElements.define('tooltip-box', TooltipBoxElement);
 }
 
-async function loadLocale(): Promise<void> {
-  if (!locDef) return;
-  const angularLocaleKey = locDef.angularLocale;
-  const loader = angularLocaleKey ? ANGULAR_LOCALES[angularLocaleKey] : undefined;
-  const [translations, angularLocaleModule] = await Promise.all([
-    locDef.translations(),
-    loader?.(),
-  ]);
-  if (angularLocaleModule) registerLocaleData(angularLocaleModule.default);
-  loadTranslations(translations);
-}
-
 async function bootstrap(): Promise<void> {
   // Custom templates resolve i18n via $localize at first render, so compiling can overlap locale loading.
   // The header is on every page, so it compiles before the first render; the rest compile on first use.
-  const [, runtimeTemplates] = await Promise.all([
-    loadLocale(),
+  const [localeId, runtimeTemplates] = await Promise.all([
+    activateLocale(locale, ANGULAR_LOCALES),
     prepareRuntimeTemplates(readRuntimeTemplates(window.__cuentoRuntimeTemplates), [HEADER_OVERRIDABLE]),
   ]);
   const config = {
     ...appConfig,
-    providers: [...appConfig.providers, { provide: RUNTIME_TEMPLATES, useValue: runtimeTemplates }],
+    providers: [
+      ...appConfig.providers,
+      { provide: RUNTIME_TEMPLATES, useValue: runtimeTemplates },
+      { provide: LOCALE_ID, useValue: localeId },
+    ],
   };
   await bootstrapApplication(AppComponent, config).then(registerCustomElements);
 }
