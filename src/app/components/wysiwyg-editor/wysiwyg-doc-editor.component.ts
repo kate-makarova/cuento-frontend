@@ -702,16 +702,16 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.undoStack = [];
     this.redoStack = [];
     this.lastOpGroup = 'other';
+    // Drop any IME composition snapshot: a compositionend arriving after the
+    // content was replaced (e.g. GBoard committing on send) would otherwise
+    // rebuild the doc from the old snapshot.
+    this.preCompositionState = null;
+    this.pendingMarks = null;
     this.render();
   }
 
   clear(): void {
-    this.doc = parseBbCode('');
-    this.cursor = { ...ORIGIN };
-    this.undoStack = [];
-    this.redoStack = [];
-    this.lastOpGroup = 'other';
-    this.render();
+    this.setValue('');
   }
 
   focus(): void {

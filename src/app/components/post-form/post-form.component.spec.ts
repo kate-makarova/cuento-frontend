@@ -1,12 +1,13 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { PostFormComponent } from './post-form.component';
 import { UserService } from '../../services/user.service';
 import { AuthService } from '../../services/auth.service';
 import { ImageService } from '../../services/image.service';
 import { BoardService } from '../../services/board.service';
+import { ApiService } from '../../services/api.service';
 
 const HAIR_SPACE = ' ';
 
@@ -124,4 +125,122 @@ describe('PostFormComponent', () => {
       expect(textarea.value).toBe('@kate' + HAIR_SPACE + ' world');
     });
   });
+});
+
+describe('PostFormComponent draft autosave', () => {
+  let component: PostFormComponent;
+  let fixture: ComponentFixture<PostFormComponent>;
+  let textarea: HTMLTextAreaElement;
+  let requests: { endpoint: string; body: any; response: Subject<any> }[];
+
+  const savedDraft = (id: number, draftId: string) => ({
+    id, draft_id: draftId, is_manual: false, is_published: false, character_id: null, date_created: 'now',
+  });
+
+  function draftSaves() {
+    return requests.filter(r => r.endpoint.startsWith('post-draft/create') || r.endpoint.startsWith('post-draft/update'));
+  }
+
+  function type(text: string) {
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input'));
+  }
+
+  beforeEach(async () => {
+    requests = [];
+    const respond = (endpoint: string, body?: any) => {
+      if (endpoint.startsWith('post-draft/topic/')) return of([]);
+      if (!endpoint.startsWith('post-draft/')) return of([]);
+      const response = new Subject<any>();
+      requests.push({ endpoint, body, response });
+      return response;
+    };
+    const mockApiService = {
+      get: (endpoint: string) => respond(endpoint),
+      post: (endpoint: string, body: any) => respond(endpoint, body),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [PostFormComponent, HttpClientTestingModule],
+      providers: [
+        { provide: AuthService, useValue: { currentUser: () => ({ editor_type: 1 }), isAuthenticated: () => true, authToken: () => null } },
+        { provide: BoardService, useValue: { board: signal({ use_image_uploading: 'n' }) } },
+        { provide: UserService, useValue: { searchUsers: () => of([]) } },
+        { provide: ImageService, useValue: {} },
+        { provide: ApiService, useValue: mockApiService },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PostFormComponent);
+    component = fixture.componentInstance;
+    component.topicId = 7;
+    fixture.detectChanges();
+    textarea = fixture.nativeElement.querySelector('textarea');
+  });
+
+  it('sends the draft group id with the first autosave', fakeAsync(() => {
+    type('Hello');
+    tick(3000);
+
+    expect(draftSaves().length).toBe(1);
+    expect(draftSaves()[0].endpoint).toBe('post-draft/create');
+    expect(draftSaves()[0].body.draft_id).toBe(component.currentDraftGroupId());
+  }));
+
+  it('cancelPendingAutosave drops a save that is still waiting for the debounce', fakeAsync(() => {
+    type('Hello');
+    tick(1000);
+
+    component.cancelPendingAutosave();
+    tick(5000);
+
+    expect(draftSaves().length).toBe(0);
+    expect(component.autosaveStatus()).toBe('idle');
+  }));
+
+  it('cancelPendingAutosave aborts a save already sent and ignores its response', fakeAsync(() => {
+    type('Hello');
+    tick(3000);
+    const inFlight = draftSaves()[0].response;
+    expect(inFlight.observed).toBeTrue();
+
+    component.cancelPendingAutosave();
+    inFlight.next(savedDraft(11, component.currentDraftGroupId()));
+
+    expect(inFlight.observed).toBeFalse();
+    expect(component.drafts().length).toBe(0);
+    expect(component.autosaveStatus()).toBe('idle');
+  }));
+
+  it('starts a new draft group when the backend answers 409', fakeAsync(() => {
+    type('Hello');
+    tick(3000);
+    const publishedGroup = component.currentDraftGroupId();
+
+    draftSaves()[0].response.error({ status: 409 });
+    expect(component.autosaveStatus()).toBe('idle');
+
+    type('Hello again');
+    tick(3000);
+
+    expect(component.currentDraftGroupId()).not.toBe(publishedGroup);
+    expect(draftSaves()[1].endpoint).toBe('post-draft/create');
+    expect(draftSaves()[1].body.draft_id).toBe(component.currentDraftGroupId());
+  }));
+
+  it('starts a new draft group after a post was created from the current one', fakeAsync(() => {
+    type('Hello');
+    tick(3000);
+    const sentGroup = component.currentDraftGroupId();
+    draftSaves()[0].response.next(savedDraft(11, sentGroup));
+    tick(3000);
+
+    component.reloadDrafts();
+    type('Next post');
+    tick(3000);
+
+    const next = draftSaves()[1];
+    expect(next.endpoint).toBe('post-draft/create');
+    expect(next.body.draft_id).not.toBe(sentGroup);
+  }));
 });
