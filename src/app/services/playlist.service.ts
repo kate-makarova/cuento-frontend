@@ -9,6 +9,7 @@ import {
   MyPlaylistPage,
   Playlist,
   PlaylistEntry,
+  PlaylistEntriesRequest,
   PlaylistEntryRequest,
   TargetAssociations,
 } from '../models/Playlist';
@@ -68,8 +69,9 @@ export class PlaylistService {
     return this.api.post<{ id: number }>(`playlist/delete/${id}`, {});
   }
 
-  addEntry(playlistId: number, req: PlaylistEntryRequest): Observable<{ id: number }> {
-    return this.api.post<{ id: number }>(`playlist/${playlistId}/entry/create`, req);
+  /** Adds the tracks in order; the server adds all of them or none. */
+  addEntries(playlistId: number, req: PlaylistEntriesRequest): Observable<{ added: number }> {
+    return this.api.post<{ added: number }>(`playlist/${playlistId}/entry/create`, req);
   }
 
   updateEntry(entryId: number, req: PlaylistEntryRequest): Observable<{ id: number }> {

@@ -74,11 +74,13 @@ describe('PlaylistService', () => {
     service.approve(5).subscribe();
     service.decline(6).subscribe();
     service.moveEntry(7, 'up').subscribe();
+    service.addEntries(8, { source_site: 'spotify', entries: [{ title: '', url: 'https://open.spotify.com/track/a' }] }).subscribe();
     expect(posts).toEqual([
       { endpoint: 'association/create', body: { playlist_id: 4, entity_type: 'episode', entity_id: 9 } },
       { endpoint: 'association/approve/5', body: {} },
       { endpoint: 'association/decline/6', body: {} },
       { endpoint: 'playlist-entry/move/7', body: { direction: 'up' } },
+      { endpoint: 'playlist/8/entry/create', body: { source_site: 'spotify', entries: [{ title: '', url: 'https://open.spotify.com/track/a' }] } },
     ]);
   });
 });
