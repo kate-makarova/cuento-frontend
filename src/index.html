@@ -14,6 +14,8 @@
     <!-- Published custom component templates (window.__cuentoRuntimeTemplates). Deferred scripts run in
          document order, so this runs before the app's module scripts, without blocking rendering. -->
     <script defer src="/api/frontend-templates/runtime.js"></script>
+    <!-- The forum's installed languages (window.__cuentoLocales); main.ts fetches the active one's strings. -->
+    <script defer src="/api/locale/runtime.js"></script>
   </head>
 <body>
   <app-root></app-root>
