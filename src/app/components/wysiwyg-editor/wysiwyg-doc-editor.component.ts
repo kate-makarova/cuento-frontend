@@ -256,7 +256,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   private onReplacementText(event: InputEvent): void {
     const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
     // Map the target range before anything re-renders: a re-render detaches its nodes.
-    const target = this.replacementTarget(event);
+    const target = this.targetRange(event);
 
     const state = this.preCompositionState;
     let doc = this.doc;
@@ -272,13 +272,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     event.preventDefault();
     this.preCompositionState = null;
 
-    // Keep the replaced word's formatting: the marks of its first character.
-    const marks = getMarksAtPoint(doc, { path: range.anchor.path, offset: range.anchor.offset + 1 });
-    const del = modelDeleteRange(doc, range);
-    const result = modelInsertText(del.doc, del.cursor, text, marks);
+    this.pendingMarks = null;
+    const result = this.replaceRange(doc, range, text);
 
     if (!state?.historyPushed) this.pushHistory('other');
-    this.pendingMarks = null;
     this.doc = result.doc;
     this.cursor = { anchor: result.cursor, focus: result.cursor };
     this.render();
@@ -289,7 +286,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   // The browser's target range as doc points, or null when it is missing or empty.
-  private replacementTarget(event: InputEvent): DocRange | null {
+  private targetRange(event: InputEvent): DocRange | null {
     const tr = event.getTargetRanges?.()[0];
     if (!tr || tr.collapsed) return null;
     const editor = this.editorEl.nativeElement;
@@ -415,6 +412,9 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     event.preventDefault();
     // Any non-composition input ends the composition tracking window.
     this.preCompositionState = null;
+    // selectionchange arrives after beforeinput, so this.cursor can lag behind a
+    // selection the browser just made (iOS selects the word under a tapped suggestion).
+    this.onSelectionChange();
 
     const range = this.cursor;
     const cursor = range.anchor;
@@ -426,9 +426,12 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       case 'insertText': {
         const text = event.data ?? '';
         if (!text) return;
-        const result = isCollapsed(range)
+        // iOS Safari sends a tapped suggestion as insertText whose target range is the
+        // word it replaces; the cursor is still after that word.
+        const at = this.targetRange(event) ?? range;
+        const result = isCollapsed(at)
           ? modelInsertText(this.doc, cursor, text, this.pendingMarks ?? getMarksAtPoint(this.doc, cursor))
-          : this.deleteAndInsert(range, text);
+          : this.replaceRange(this.doc, at, text);
         this.pendingMarks = null;
         this.commitOp(result, 'insert');
         this.onInput();
@@ -454,18 +457,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
         // the full composed word (non-collapsed), then insertText with the correction.
         // this.cursor lags behind (selectionchange hasn't fired yet), so we must
         // read targetRanges to get the actual range the browser intends to delete.
-        const targetRanges = (event as InputEvent & { getTargetRanges?(): StaticRange[] }).getTargetRanges?.();
-        let handledViaTargetRanges = false;
-        if (targetRanges?.length) {
-          const tr = targetRanges[0];
-          const anchor = domPositionToDocPoint(tr.startContainer, tr.startOffset, this.editorEl.nativeElement);
-          const focus  = domPositionToDocPoint(tr.endContainer,   tr.endOffset,   this.editorEl.nativeElement);
-          if (anchor && focus) {
-            this.commitOp(modelDeleteRange(this.doc, { anchor, focus }), 'delete', true);
-            handledViaTargetRanges = true;
-          }
-        }
-        if (!handledViaTargetRanges) {
+        const target = this.targetRange(event);
+        if (target) {
+          this.commitOp(modelDeleteRange(this.doc, target), 'delete', true);
+        } else {
           if (!isCollapsed(range)) {
             this.commitOp(modelDeleteRange(this.doc, range), 'other', true);
           } else if (cursor.offset > 0) {
@@ -504,13 +499,8 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       case 'deleteSoftLineForward':
       case 'deleteHardLineBackward':
       case 'deleteHardLineForward': {
-        const targetRanges = (event as InputEvent & { getTargetRanges?(): StaticRange[] }).getTargetRanges?.();
-        if (targetRanges && targetRanges.length > 0) {
-          const tr = targetRanges[0];
-          const anchor = domPositionToDocPoint(tr.startContainer, tr.startOffset, this.editorEl.nativeElement);
-          const focus  = domPositionToDocPoint(tr.endContainer,   tr.endOffset,   this.editorEl.nativeElement);
-          if (anchor && focus) this.commitOp(modelDeleteRange(this.doc, { anchor, focus }), 'other', true);
-        }
+        const target = this.targetRange(event);
+        if (target) this.commitOp(modelDeleteRange(this.doc, target), 'other', true);
         this.pendingMarks = null;
         this.onInput();
         break;
@@ -535,9 +525,11 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.onInput();
   }
 
-  private deleteAndInsert(range: DocRange, text: string): OpResult {
-    const del = modelDeleteRange(this.doc, range);
-    const marks = this.pendingMarks ?? getMarksAtPoint(del.doc, del.cursor);
+  // Replaces range with text in the formatting of the range's first character.
+  private replaceRange(doc: DocModel, range: DocRange, text: string): OpResult {
+    const marks = this.pendingMarks
+      ?? getMarksAtPoint(doc, { path: range.anchor.path, offset: range.anchor.offset + 1 });
+    const del = modelDeleteRange(doc, range);
     return modelInsertText(del.doc, del.cursor, text, marks);
   }
 

@@ -64,30 +64,30 @@ describe('WysiwygDocEditorComponent', () => {
     expect(component.getValue()).toBe('Loaded draft');
   });
 
+  const para = () => component.nativeElement.querySelector<HTMLElement>('[data-doc-path="0"]')!;
+
+  function placeCursor(offset: number) {
+    (component as any).cursor = { anchor: { path: [0], offset }, focus: { path: [0], offset } };
+  }
+
+  // The text node and offset of paragraph character n, across formatting elements.
+  function pointAt(n: number): { node: Node; offset: number } {
+    const walker = document.createTreeWalker(para(), NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const len = node.textContent!.length;
+      if (n <= seen + len) return { node, offset: n - seen };
+      seen += len;
+    }
+    throw new Error(`no character ${n} in "${para().textContent}"`);
+  }
+
+  function textRange(start: number, end: number): StaticRange {
+    const a = pointAt(start), b = pointAt(end);
+    return new StaticRange({ startContainer: a.node, startOffset: a.offset, endContainer: b.node, endOffset: b.offset });
+  }
+
   describe('tapping a keyboard suggestion (insertReplacementText)', () => {
-    const para = () => component.nativeElement.querySelector<HTMLElement>('[data-doc-path="0"]')!;
-
-    function placeCursor(offset: number) {
-      (component as any).cursor = { anchor: { path: [0], offset }, focus: { path: [0], offset } };
-    }
-
-    // The text node and offset of paragraph character n, across formatting elements.
-    function pointAt(n: number): { node: Node; offset: number } {
-      const walker = document.createTreeWalker(para(), NodeFilter.SHOW_TEXT);
-      let seen = 0;
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const len = node.textContent!.length;
-        if (n <= seen + len) return { node, offset: n - seen };
-        seen += len;
-      }
-      throw new Error(`no character ${n} in "${para().textContent}"`);
-    }
-
-    function textRange(start: number, end: number): StaticRange {
-      const a = pointAt(start), b = pointAt(end);
-      return new StaticRange({ startContainer: a.node, startOffset: a.offset, endContainer: b.node, endOffset: b.offset });
-    }
-
     function tapSuggestion(text: string, target?: StaticRange): InputEvent {
       const event = new InputEvent('beforeinput', {
         inputType: 'insertReplacementText', data: text, cancelable: true,
@@ -186,6 +186,62 @@ describe('WysiwygDocEditorComponent', () => {
 
       expect(event.defaultPrevented).toBeFalse();
       expect(component.getValue()).toBe('');
+    });
+  });
+  describe('typing on iOS Safari (insertText)', () => {
+    function type(text: string, target?: StaticRange): InputEvent {
+      const event = new InputEvent('beforeinput', {
+        inputType: 'insertText', data: text, cancelable: true,
+        targetRanges: target ? [target] : [],
+      });
+      component.onBeforeInput(event);
+      return event;
+    }
+
+    it('replaces the word a tapped suggestion targets instead of appending to it', () => {
+      component.setValue('I like tge');
+      placeCursor(10);
+
+      const event = type('the', textRange(7, 10));
+
+      expect(event.defaultPrevented).toBeTrue();
+      expect(component.getValue()).toBe('I like the');
+      expect(component.nativeElement.textContent).toBe('I like the');
+    });
+
+    it('keeps the formatting of the word a suggestion replaces', () => {
+      component.setValue('[b]tge[/b] cat');
+      placeCursor(3);
+
+      type('the', textRange(0, 3));
+
+      expect(component.getValue()).toBe('[b]the[/b] cat');
+    });
+
+    it('inserts at the cursor when the target range is empty', () => {
+      component.setValue('I like');
+      placeCursor(6);
+
+      type('s', textRange(6, 6));
+
+      expect(component.getValue()).toBe('I likes');
+    });
+
+    it('replaces the selection the browser made before selectionchange arrived', () => {
+      component.setValue('I like tge');
+      component.onFocus();
+      placeCursor(10); // stale: the browser has already selected the word
+      const a = pointAt(7), b = pointAt(10);
+      const sel = window.getSelection()!;
+      const r = document.createRange();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset);
+      sel.removeAllRanges();
+      sel.addRange(r);
+
+      type('the');
+
+      expect(component.getValue()).toBe('I like the');
     });
   });
 });
