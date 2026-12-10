@@ -24,6 +24,7 @@ import { AuthService } from '../services/auth.service';
 import { BoardService } from '../services/board.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { EpisodeCreateComponent } from '../episode-create/episode-create.component';
+import { ConfirmsLeave } from '../guards/unsaved-changes.guard';
 import { CharacterCreateComponent } from '../character-create/character-create.component';
 import { WantedCharacterCreateComponent } from '../wanted-character-create/wanted-character-create.component';
 import { WantedCharacterService } from '../services/wanted-character.service';
@@ -69,7 +70,7 @@ function coerceToPage(value: unknown): number {
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
 })
-export class ViewtopicComponent implements OnInit, OnDestroy {
+export class ViewtopicComponent implements OnInit, OnDestroy, ConfirmsLeave {
   private titleService = inject(Title);
   private apiService = inject(ApiService);
   topicService = inject(TopicService);
@@ -239,6 +240,8 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
 
   @ViewChild('mainPostForm') postForm!: PostFormComponent;
   @ViewChild('characterProfileRef') characterProfileRef?: CharacterProfileComponent;
+  /** Rendered only while the scene header is being edited. */
+  @ViewChild(EpisodeCreateComponent) episodeEditForm?: EpisodeCreateComponent;
 
   acknowledgeWarnings() {
     this.warningsAcknowledged.set(true);
@@ -471,6 +474,10 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
         setTimeout(() => this.setupAnchorTracking());
       }
     });
+  }
+
+  confirmLeave(): Promise<boolean> {
+    return this.episodeEditForm?.confirmLeave() ?? Promise.resolve(true);
   }
 
   ngOnDestroy() {

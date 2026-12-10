@@ -87,6 +87,34 @@ describe('CharacterProfileEditComponent – live preview', () => {
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  describe('unsaved changes', () => {
+    const modal = () => el().querySelector('app-unsaved-changes-modal');
+    const focusBio = () => el().querySelector('textarea[name="bio"]')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    it('leaves without asking when nothing changed', async () => {
+      focusBio();
+      expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+      fixture.detectChanges();
+      expect(modal()).toBeNull();
+    });
+
+    it('asks before leaving after a field was edited', () => {
+      focusBio();
+      typeInBio('New bio');
+      fixture.componentInstance.confirmLeave();
+      fixture.detectChanges();
+      expect(modal()?.textContent).toContain('Discard unsaved changes?');
+    });
+
+    it('leaves without asking once the edit is saved', async () => {
+      focusBio();
+      typeInBio('New bio');
+      el().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(api.post.calls.mostRecent().args[0]).toBe('character-profile/update/7');
+      expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+    });
+  });
+
   it('starts closed and opens with a preview loaded right away', fakeAsync(() => {
     expect(panel()).toBeNull();
 

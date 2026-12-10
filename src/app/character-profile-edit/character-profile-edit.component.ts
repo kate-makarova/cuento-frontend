@@ -15,6 +15,8 @@ import { CharacterProfile, CharacterProfilePreviewRequest } from '../models/Char
 import { CharacterProfileComponent } from '../components/character-profile/character-profile.component';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { PROFILE_FORBIDDEN_BB_TAGS } from '../utils/profile-bbcode';
+import { UnsavedChangesModalComponent } from '../components/unsaved-changes-modal/unsaved-changes-modal.component';
+import { ConfirmsLeave, LeaveConfirmation } from '../guards/unsaved-changes.guard';
 
 /** How long the preview waits after the user stops typing. */
 export const PREVIEW_DELAY_MS = 3000;
@@ -22,13 +24,13 @@ export const PREVIEW_DELAY_MS = 3000;
 @Component({
   selector: 'app-character-profile-edit',
   host: { class: 'pun-page' },
-  imports: [FieldInputComponent, CroppedImageFieldComponent, FormsModule, BbToolbarComponent, CharacterProfileComponent, SafeHtmlPipe],
+  imports: [FieldInputComponent, CroppedImageFieldComponent, FormsModule, BbToolbarComponent, CharacterProfileComponent, SafeHtmlPipe, UnsavedChangesModalComponent],
   templateUrl: './character-profile-edit.component.html',
   styleUrl: './character-profile-edit.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true
 })
-export class CharacterProfileEditComponent implements OnInit {
+export class CharacterProfileEditComponent implements OnInit, ConfirmsLeave {
   @ViewChild('signatureField') signatureField!: ElementRef<HTMLTextAreaElement>;
   @ViewChild('profileForm') profileForm!: ElementRef<HTMLFormElement>;
   private characterService = inject(CharacterService);
@@ -82,6 +84,10 @@ export class CharacterProfileEditComponent implements OnInit {
   previewPending = signal(false);
   // 'now' skips the typing delay (panel opened, block toggled).
   private previewRequests = new Subject<'now' | 'typing'>();
+
+  readonly leave = new LeaveConfirmation(() => this.hasUnsavedChanges());
+  /** What the form held when the user first touched it or last saved; null until then. */
+  private baseline: string | null = null;
 
   constructor() {
     this.previewRequests.pipe(
@@ -176,6 +182,32 @@ export class CharacterProfileEditComponent implements OnInit {
     this.previewRequests.next('typing');
   }
 
+  /**
+   * Records the form's content the first time the user focuses or presses inside it,
+   * when the template, custom fields and loaded profile have all rendered.
+   */
+  captureBaseline() {
+    this.baseline ??= this.snapshot();
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.baseline !== null && this.snapshot() !== this.baseline;
+  }
+
+  confirmLeave(): Promise<boolean> {
+    return this.leave.confirm();
+  }
+
+  private snapshot(): string {
+    return JSON.stringify({ ...this.buildPreviewRequest(), block_settings: this.collectBlockSettings() });
+  }
+
+  private onSaved() {
+    this.baseline = this.snapshot();
+    this.saveState.set('success');
+    setTimeout(() => this.saveState.set('idle'), 3000);
+  }
+
   private buildPreviewRequest(): CharacterProfilePreviewRequest {
     const formData = new FormData(this.profileForm.nativeElement);
     return {
@@ -241,6 +273,7 @@ export class CharacterProfileEditComponent implements OnInit {
       if (this.isNewMask) {
         this.maskService.createMask(payload).subscribe({
           next: () => {
+            this.leave.allowNextLeave();
             const currentUser = this.authService.currentUser();
             if (currentUser) {
               this.router.navigate(['/profile', currentUser.id]);
@@ -252,7 +285,7 @@ export class CharacterProfileEditComponent implements OnInit {
         });
       } else {
         this.maskService.updateMask(this.characterId, payload).subscribe({
-          next: () => { this.saveState.set('success'); setTimeout(() => this.saveState.set('idle'), 3000); },
+          next: () => this.onSaved(),
           error: (err: any) => this.onSaveError('Failed to update mask', err)
         });
       }
@@ -268,7 +301,7 @@ export class CharacterProfileEditComponent implements OnInit {
       this.saveState.set('loading');
       this.saveError.set(null);
       this.characterService.updateCharacterProfile(this.characterId, updatePayload).subscribe({
-        next: () => { this.saveState.set('success'); setTimeout(() => this.saveState.set('idle'), 3000); },
+        next: () => this.onSaved(),
         error: (err: any) => this.onSaveError('Failed to update character profile', err)
       });
     }

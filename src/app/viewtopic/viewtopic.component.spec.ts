@@ -22,9 +22,11 @@ import { CharacterCreateComponent } from '../character-create/character-create.c
 @Component({
   selector: 'app-episode-create',
   changeDetection: ChangeDetectionStrategy.Eager,
-  template: ''
+  template: '',
+  providers: [{ provide: EpisodeCreateComponent, useExisting: MockEpisodeCreateComponent }]
 })
 class MockEpisodeCreateComponent {
+  confirmLeave = jasmine.createSpy('confirmLeave').and.resolveTo(false);
   @Input() initialData: any;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
@@ -237,6 +239,19 @@ describe('ViewtopicComponent', () => {
       episodeForm.deleteTopic.emit();
       fixture.detectChanges();
       expect(modal()?.textContent).toContain('Delete topic?');
+    });
+
+    it('asks the scene edit form before leaving the page', async () => {
+      openEditForm({ type: TopicType.episode, episode: {} as any });
+      const episodeForm = fixture.debugElement.query(By.directive(MockEpisodeCreateComponent)).componentInstance as MockEpisodeCreateComponent;
+      expect(await component.confirmLeave()).toBeFalse();
+      expect(episodeForm.confirmLeave).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves without asking when the scene is not being edited', async () => {
+      topicSignal.set({ ...mockTopic, id: 1, type: TopicType.episode, episode: {} as any });
+      fixture.detectChanges();
+      expect(await component.confirmLeave()).toBeTrue();
     });
 
     it('passes canDelete to the character sheet edit form', () => {

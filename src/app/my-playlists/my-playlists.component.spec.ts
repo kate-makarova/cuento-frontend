@@ -47,6 +47,12 @@ describe('MyPlaylistsComponent', () => {
     return fixture.nativeElement;
   }
 
+  // Opening and closing the editor waits for the unsaved-changes check, which answers asynchronously.
+  async function settle() {
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  }
+
   it('lists playlists with where they are attached and the status', () => {
     expect(el().querySelector('.my-playlist-header a')?.getAttribute('href')).toBe('/playlist/4');
     const rows = Array.from(el().querySelectorAll('.my-playlist-association'));
@@ -62,7 +68,7 @@ describe('MyPlaylistsComponent', () => {
     expect(posts).toEqual([{ endpoint: 'association/delete/1', body: {} }]);
   });
 
-  it('creates a playlist and opens its editor', () => {
+  it('creates a playlist and opens its editor', async () => {
     const create = el().querySelector<HTMLButtonElement>('.playlist-create button')!;
     expect(create.disabled).toBeTrue();
     fixture.componentInstance.newName.set('New mix');
@@ -71,18 +77,71 @@ describe('MyPlaylistsComponent', () => {
 
     fixture.componentInstance.create();
     playlists.push({ id: 8, name: 'New mix', entry_count: 0, associations: [] });
-    fixture.detectChanges();
+    await settle();
     expect(posts).toEqual([{ endpoint: 'playlist/create', body: { name: 'New mix' } }]);
     expect(fixture.componentInstance.editingId()).toBe(8);
   });
 
-  it('toggles the editor', () => {
+  it('toggles the editor', async () => {
     el().querySelector<HTMLButtonElement>('.my-playlist-edit')!.click();
-    fixture.detectChanges();
+    await settle();
     expect(el().querySelector('app-playlist-editor')).not.toBeNull();
     el().querySelector<HTMLButtonElement>('.my-playlist-edit')!.click();
-    fixture.detectChanges();
+    await settle();
     expect(el().querySelector('app-playlist-editor')).toBeNull();
+  });
+
+  describe('unsaved changes in the editor', () => {
+    const modal = () => el().querySelector('app-unsaved-changes-modal');
+    const editButtons = () => el().querySelectorAll<HTMLButtonElement>('.my-playlist-edit');
+
+    async function openEditorWithUnsavedName() {
+      editButtons()[0].click();
+      await settle();
+      await settle();
+      const nameInput = el().querySelector<HTMLInputElement>('.playlist-rename input')!;
+      nameInput.value = 'Renamed';
+      nameInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('asks before closing the editor and keeps it open on keep editing', async () => {
+      await openEditorWithUnsavedName();
+      editButtons()[0].click();
+      await settle();
+      expect(modal()?.textContent).toContain('Discard unsaved changes?');
+
+      modal()!.querySelector<HTMLButtonElement>('button.keep-editing')!.click();
+      await settle();
+      expect(modal()).toBeNull();
+      expect(el().querySelector('app-playlist-editor')).not.toBeNull();
+    });
+
+    it('closes the editor on discard', async () => {
+      await openEditorWithUnsavedName();
+      editButtons()[0].click();
+      await settle();
+      modal()!.querySelector<HTMLButtonElement>('button.discard')!.click();
+      await settle();
+      expect(el().querySelector('app-playlist-editor')).toBeNull();
+    });
+
+    it('asks before switching to another playlist', async () => {
+      playlists.push({ id: 5, name: 'Other', entry_count: 0, associations: [] });
+      fixture = TestBed.createComponent(MyPlaylistsComponent);
+      fixture.detectChanges();
+      await openEditorWithUnsavedName();
+      editButtons()[1].click();
+      await settle();
+      expect(modal()).not.toBeNull();
+      expect(fixture.componentInstance.editingId()).toBe(4);
+    });
+
+    it('lets the page go when the editor has no unsaved changes', async () => {
+      editButtons()[0].click();
+      await settle();
+      expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+    });
   });
 
   it('says when there are no playlists', async () => {

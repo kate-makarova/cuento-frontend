@@ -3,7 +3,7 @@
   <h1><span i18n="@@episodecreate.title">Start a new game</span></h1>
 }
 <div id="episode-form" class="formal entity-form">
-  <form class="container" (submit)="onSubmit($event)">
+  <form #episodeForm class="container" (submit)="onSubmit($event)" (focusin)="captureBaseline()" (pointerdown)="captureBaseline()">
     <fieldset>
       <legend></legend>
       @if (needsSubforumSelection) {
@@ -268,4 +268,8 @@
       </div>
     </div>
   </div>
+}
+
+@if (leave.modalOpen()) {
+  <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
 }
