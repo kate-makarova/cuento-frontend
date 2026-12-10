@@ -1,9 +1,7 @@
 import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { environment } from '../../../environments/environment';
+import { saveBlob } from '../../utils/save-blob';
 import { Locale } from '../../models/Locale';
 
 type DownloadState = 'idle' | 'loading' | 'error';
@@ -22,8 +20,6 @@ const PROTECTED_LOCALES = ['en-CA'];
 })
 export class AdminLocalesComponent implements OnInit {
   private apiService = inject(ApiService);
-  private http = inject(HttpClient);
-  private authService = inject(AuthService);
 
   locales = signal<Locale[]>([]);
   downloadStates = signal<Record<string, DownloadState>>({});
@@ -237,17 +233,9 @@ export class AdminLocalesComponent implements OnInit {
 
   private download(endpoint: string, filename: string, stateKey: string) {
     this.setDownloadState(stateKey, 'loading');
-    const token = this.authService.authToken();
-    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
-
-    this.http.get(`${environment.apiUrl}/${endpoint}`, { headers, responseType: 'blob' }).subscribe({
+    this.apiService.getBlob(endpoint).subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(url);
+        saveBlob(blob, filename);
         this.setDownloadState(stateKey, 'idle');
       },
       error: () => this.setDownloadState(stateKey, 'error'),
