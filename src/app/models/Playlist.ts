@@ -53,6 +53,12 @@ export interface TargetAssociations {
   can_attach: boolean;
 }
 
+/** Tracks added at once, all from one source ('' for direct audio files). */
+export interface PlaylistEntriesRequest {
+  source_site: string;
+  entries: { title: string; url: string }[];
+}
+
 export interface PlaylistEntryRequest {
   title: string;
   url: string;

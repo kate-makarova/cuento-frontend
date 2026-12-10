@@ -7,6 +7,17 @@ export interface AudioPick {
   url: string;
 }
 
+/** The sources an audio link can come from, as the post [audio] tag knows them. */
+export function audioSources(): { value: string; label: string }[] {
+  return [
+    { value: '', label: $localize`:@@postform.audioSourceDirect:Direct audio file` },
+    { value: 'soundcloud', label: 'SoundCloud' },
+    { value: 'spotify', label: 'Spotify' },
+    { value: 'archive', label: 'Archive.org' },
+    { value: 'bandcamp', label: 'Bandcamp' },
+  ];
+}
+
 /**
  * Picks an audio link the way posts embed one: a direct audio file, or a SoundCloud, Spotify,
  * Archive.org or Bandcamp link. Used by the post toolbar and the playlist editor.
@@ -28,14 +39,9 @@ export class AudioSourcePickerComponent {
   source = linkedSignal(() => this.initialSource());
   url = linkedSignal(() => this.initialUrl());
 
-  readonly directLabel = $localize`:@@postform.audioSourceDirect:Direct audio file`;
+  readonly sources = audioSources();
 
   submit() {
     this.picked.emit({ sourceSite: this.source(), url: this.url().trim() });
-  }
-
-  /** Empties the link after it was used; the chosen source stays for the next link. */
-  clearLink() {
-    this.url.set('');
   }
 }

@@ -69,49 +69,103 @@ describe('PlaylistEditorComponent', () => {
     expect(changes).toBe(1);
   });
 
-  function pick(container: Element, source: string, url: string) {
-    const select = container.querySelector<HTMLSelectElement>('app-audio-source-picker select')!;
-    select.value = source;
-    select.dispatchEvent(new Event('change'));
-    const input = container.querySelector<HTMLInputElement>('app-audio-source-picker input')!;
-    input.value = url;
-    input.dispatchEvent(new Event('input'));
+
+  function addArea(): Element {
+    return el().querySelector('.playlist-add-track')!;
+  }
+
+  function type(input: HTMLInputElement | HTMLSelectElement, value: string) {
+    input.value = value;
+    input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input'));
+  }
+
+  function rows(): Element[] {
+    return Array.from(addArea().querySelectorAll('.track-row'));
+  }
+
+  /** Picks the service and fills the rows, adding rows as needed. */
+  async function fill(source: string, values: [string, string][]) {
+    type(addArea().querySelector('select')!, source);
+    for (let i = 1; i < values.length; i++) addArea().querySelector<HTMLButtonElement>('.track-row-add')!.click();
     fixture.detectChanges();
-    container.querySelector<HTMLButtonElement>('app-audio-source-picker button')!.click();
+    await fixture.whenStable(); // new rows' ngModel writes its first value asynchronously
+    values.forEach(([title, url], i) => {
+      type(rows()[i].querySelector<HTMLInputElement>('.track-title-input')!, title);
+      type(rows()[i].querySelector<HTMLInputElement>('.track-url-input')!, url);
+    });
     fixture.detectChanges();
   }
 
-  it('adds a track from the audio picker with its title, then clears the form', async () => {
-    const add = el().querySelector('.playlist-add-track')!;
-    expect(add.querySelector('app-audio-source-picker button')?.textContent?.trim()).toBe('Add track');
-    fixture.componentInstance.newTitle.set('Song');
-    pick(add, 'bandcamp', 'https://bandcamp.com/EmbeddedPlayer/album=1');
+  function submit() {
+    addArea().querySelector<HTMLButtonElement>('.track-add-submit')!.click();
+    fixture.detectChanges();
+  }
 
-    expect(posts).toEqual([{ endpoint: 'playlist/4/entry/create', body: { title: 'Song', url: 'https://bandcamp.com/EmbeddedPlayer/album=1', source_site: 'bandcamp' } }]);
-    expect(fixture.componentInstance.newTitle()).toBe('');
-    await fixture.whenStable();
-    expect(add.querySelector<HTMLInputElement>('app-audio-source-picker input')!.value).toBe('');
+  it('puts the service choice above the rows of title and link', () => {
+    const area = addArea();
+    expect(area.firstElementChild?.querySelector('select')).not.toBeNull();
+    expect(area.querySelector('fieldset.track-rows .track-row .track-title-input')).not.toBeNull();
+    expect(area.querySelector('fieldset.track-rows .track-row .track-url-input')).not.toBeNull();
+    expect(Array.from(area.querySelectorAll('option')).map(o => o.value)).toEqual(['', 'soundcloud', 'spotify', 'archive', 'bandcamp']);
   });
 
-  it('keeps the chosen service after adding, so the next link of that service is sent with it', async () => {
-    const add = el().querySelector('.playlist-add-track')!;
-    pick(add, 'soundcloud', 'https://soundcloud.com/artist/one');
+  it('adds and removes rows, never going below one', async () => {
+    expect(rows().length).toBe(1);
+    expect(addArea().querySelector('.track-row-remove')).toBeNull();
+    await fill('', [['a', 'https://x.com/a.mp3'], ['b', 'https://x.com/b.mp3'], ['c', 'https://x.com/c.mp3']]);
+    expect(rows().map(r => r.querySelector('.track-row-number')?.textContent)).toEqual(['1.', '2.', '3.']);
+
+    rows()[1].querySelector<HTMLButtonElement>('.track-row-remove')!.click();
+    fixture.detectChanges();
     await fixture.whenStable();
-    expect(add.querySelector<HTMLSelectElement>('app-audio-source-picker select')!.value).toBe('soundcloud');
+    expect(rows().map(r => r.querySelector<HTMLInputElement>('.track-title-input')!.value)).toEqual(['a', 'c']);
 
-    const input = add.querySelector<HTMLInputElement>('app-audio-source-picker input')!;
-    input.value = 'https://soundcloud.com/artist/two';
-    input.dispatchEvent(new Event('input'));
-    add.querySelector<HTMLButtonElement>('app-audio-source-picker button')!.click();
-
-    expect(posts.map(p => p.body.source_site)).toEqual(['soundcloud', 'soundcloud']);
-    expect(posts[1].body.url).toBe('https://soundcloud.com/artist/two');
+    rows()[0].querySelector<HTMLButtonElement>('.track-row-remove')!.click();
+    fixture.detectChanges();
+    expect(rows().length).toBe(1);
+    expect(addArea().querySelector('.track-row-remove')).toBeNull();
   });
 
-  it('asks for a link instead of sending an empty one', () => {
-    pick(el().querySelector('.playlist-add-track')!, 'soundcloud', '   ');
+  it('sends every filled row in one request with the chosen service, then leaves one empty row', async () => {
+    await fill('soundcloud', [['One', 'https://soundcloud.com/a/one'], ['', '  https://soundcloud.com/a/two ']]);
+    submit();
+
+    expect(posts).toEqual([{
+      endpoint: 'playlist/4/entry/create',
+      body: { source_site: 'soundcloud', entries: [{ title: 'One', url: 'https://soundcloud.com/a/one' }, { title: '', url: 'https://soundcloud.com/a/two' }] },
+    }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(rows().length).toBe(1);
+    expect(rows()[0].querySelector<HTMLInputElement>('.track-url-input')!.value).toBe('');
+    expect(addArea().querySelector('select')!.value).toBe('soundcloud');
+  });
+
+  it('skips blank rows and drops them from the form', async () => {
+    await fill('', [['', ''], ['', 'https://x.com/a.mp3'], ['  ', '']]);
+    failNextPost = 'Track 1: bad link';
+    submit();
+    expect(posts[0].body.entries).toEqual([{ title: '', url: 'https://x.com/a.mp3' }]);
+    expect(rows().length).toBe(1);
+  });
+
+  it('asks for a link when a row has only a title, or nothing is filled', async () => {
+    submit();
+    expect(el().querySelector('.playlist-error')?.textContent).toContain('Enter a link.');
+
+    await fill('', [['Song', ''], ['', 'https://x.com/a.mp3']]);
+    submit();
     expect(posts).toEqual([]);
     expect(el().querySelector('.playlist-error')?.textContent).toContain('Enter a link.');
+  });
+
+  it('shows the server error and keeps the rows', async () => {
+    failNextPost = 'Track 2: the link must be an audio file or a link of the chosen service.';
+    await fill('spotify', [['', 'https://open.spotify.com/track/a'], ['', 'https://x.com/b.mp3']]);
+    submit();
+    expect(el().querySelector('.playlist-error')?.textContent).toContain('Track 2');
+    await fixture.whenStable();
+    expect(rows().map(r => r.querySelector<HTMLInputElement>('.track-url-input')!.value)).toEqual(['https://open.spotify.com/track/a', 'https://x.com/b.mp3']);
   });
 
   it('edits a track in place, starting from its source and link', async () => {
@@ -127,15 +181,6 @@ describe('PlaylistEditorComponent', () => {
 
     expect(posts).toEqual([{ endpoint: 'playlist-entry/update/11', body: { title: 'Second', url: 'https://soundcloud.com/artist/second', source_site: 'soundcloud' } }]);
     expect(el().querySelector('.track-edit-picker')).toBeNull();
-  });
-
-  it('shows the server error message and keeps the link', async () => {
-    failNextPost = 'The link must be an audio file or a link of the chosen service.';
-    const add = el().querySelector('.playlist-add-track')!;
-    pick(add, 'soundcloud', 'https://example.com/a.mp3');
-    expect(el().querySelector('.playlist-error')?.textContent).toContain('chosen service');
-    await fixture.whenStable();
-    expect(add.querySelector<HTMLInputElement>('app-audio-source-picker input')!.value).toBe('https://example.com/a.mp3');
   });
 
   it('deletes the playlist after confirmation', () => {

@@ -36,9 +36,30 @@
     </ol>
 
     <div class="playlist-add-track">
-      <input type="text" name="title" class="track-title-input" maxlength="255" placeholder="Title (optional)" i18n-placeholder="@@playlistEditor.titlePlaceholder"
-        [ngModel]="newTitle()" (ngModelChange)="newTitle.set($event)" />
-      <app-audio-source-picker #addPicker class="track-add-picker" [actionLabel]="addLabel" (picked)="addTrack($event)" />
+      <label class="track-source">
+        <span i18n="@@playlistEditor.source">Service</span>
+        <select name="new-source" [ngModel]="newSource()" (ngModelChange)="newSource.set($event)">
+          @for (option of sources; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+      <fieldset class="track-rows">
+        <legend i18n="@@playlistEditor.tracks">Tracks</legend>
+        @for (row of newRows(); track $index) {
+          <div class="track-row">
+            <span class="track-row-number">{{ $index + 1 }}.</span>
+            <input type="text" class="track-title-input" maxlength="255" placeholder="Title (optional)" i18n-placeholder="@@playlistEditor.titlePlaceholder"
+              [ngModel]="row.title" (ngModelChange)="setRow($index, 'title', $event)" />
+            <input type="text" class="track-url-input" placeholder="https://" [ngModel]="row.url" (ngModelChange)="setRow($index, 'url', $event)" />
+            @if (canRemoveRows()) {
+              <button type="button" class="button track-row-remove" (click)="removeRow($index)" title="Remove row" i18n-title="@@playlistEditor.removeRow">×</button>
+            }
+          </div>
+        }
+        <button type="button" class="button track-row-add" (click)="addRow()" i18n="@@playlistEditor.addRow">Add row</button>
+      </fieldset>
+      <button type="button" class="button track-add-submit" [disabled]="busy()" (click)="addTracks()" i18n="@@playlistEditor.addTracks">Add tracks</button>
     </div>
   }
 </div>
