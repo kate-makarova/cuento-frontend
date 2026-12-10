@@ -93,7 +93,7 @@ export class PlaylistEditorComponent {
     }
     this.run(this.playlistService.addEntry(this.playlistId(), { title: this.newTitle(), url: pick.url, source_site: pick.sourceSite }), () => {
       this.newTitle.set('');
-      this.addPicker()?.reset();
+      this.addPicker()?.clearLink();
     });
   }
 

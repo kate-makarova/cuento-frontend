@@ -93,6 +93,21 @@ describe('PlaylistEditorComponent', () => {
     expect(add.querySelector<HTMLInputElement>('app-audio-source-picker input')!.value).toBe('');
   });
 
+  it('keeps the chosen service after adding, so the next link of that service is sent with it', async () => {
+    const add = el().querySelector('.playlist-add-track')!;
+    pick(add, 'soundcloud', 'https://soundcloud.com/artist/one');
+    await fixture.whenStable();
+    expect(add.querySelector<HTMLSelectElement>('app-audio-source-picker select')!.value).toBe('soundcloud');
+
+    const input = add.querySelector<HTMLInputElement>('app-audio-source-picker input')!;
+    input.value = 'https://soundcloud.com/artist/two';
+    input.dispatchEvent(new Event('input'));
+    add.querySelector<HTMLButtonElement>('app-audio-source-picker button')!.click();
+
+    expect(posts.map(p => p.body.source_site)).toEqual(['soundcloud', 'soundcloud']);
+    expect(posts[1].body.url).toBe('https://soundcloud.com/artist/two');
+  });
+
   it('asks for a link instead of sending an empty one', () => {
     pick(el().querySelector('.playlist-add-track')!, 'soundcloud', '   ');
     expect(posts).toEqual([]);

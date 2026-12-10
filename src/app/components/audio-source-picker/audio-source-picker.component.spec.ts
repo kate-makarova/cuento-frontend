@@ -48,15 +48,25 @@ describe('AudioSourcePickerComponent', () => {
     expect(picks).toEqual([{ sourceSite: '', url: '' }]);
   });
 
-  it('starts from the given source, link and label, and resets back to them', async () => {
+  it('starts from the given source, link and label', async () => {
     await render({ initialSource: 'spotify', initialUrl: 'https://open.spotify.com/track/x', actionLabel: 'Save' });
     expect(el().querySelector('button')?.textContent?.trim()).toBe('Save');
     fixture.componentInstance.submit();
     expect(picks[0]).toEqual({ sourceSite: 'spotify', url: 'https://open.spotify.com/track/x' });
+  });
 
-    choose('', 'https://example.com/a.mp3');
-    fixture.componentInstance.reset();
-    fixture.componentInstance.submit();
-    expect(picks[1]).toEqual({ sourceSite: 'spotify', url: 'https://open.spotify.com/track/x' });
+  it('clears only the link, keeping the chosen source for the next one', async () => {
+    await render();
+    choose('soundcloud', 'https://soundcloud.com/a/b');
+    fixture.detectChanges();
+    fixture.componentInstance.clearLink();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(el().querySelector<HTMLSelectElement>('select')!.value).toBe('soundcloud');
+    expect(el().querySelector<HTMLInputElement>('input')!.value).toBe('');
+
+    choose('soundcloud', 'https://soundcloud.com/a/c');
+    el().querySelector<HTMLButtonElement>('button')!.click();
+    expect(picks).toEqual([{ sourceSite: 'soundcloud', url: 'https://soundcloud.com/a/c' }]);
   });
 });
