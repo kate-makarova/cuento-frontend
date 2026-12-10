@@ -34,9 +34,8 @@ export class AudioSourcePickerComponent {
     this.picked.emit({ sourceSite: this.source(), url: this.url().trim() });
   }
 
-  /** Goes back to the initial source and link, e.g. after the link was used. */
-  reset() {
-    this.source.set(this.initialSource());
-    this.url.set(this.initialUrl());
+  /** Empties the link after it was used; the chosen source stays for the next link. */
+  clearLink() {
+    this.url.set('');
   }
 }
