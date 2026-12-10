@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ASSOCIATION_STATUS_LABELS, PlaylistService, associationTargetLink } from '../services/playlist.service';
 import { PlaylistEditorComponent } from '../components/playlist-editor/playlist-editor.component';
 import { MyPlaylist, PlaylistAssociation } from '../models/Playlist';
+import { UnsavedChangesModalComponent } from '../components/unsaved-changes-modal/unsaved-changes-modal.component';
+import { ConfirmsLeave, LeaveConfirmation } from '../guards/unsaved-changes.guard';
 
 /** The current user's playlists: create new ones, edit them, see where they are attached. */
 @Component({
   selector: 'app-my-playlists',
   standalone: true,
   host: { class: 'pun-page' },
-  imports: [FormsModule, RouterLink, PlaylistEditorComponent],
+  imports: [FormsModule, RouterLink, PlaylistEditorComponent, UnsavedChangesModalComponent],
   templateUrl: './my-playlists.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MyPlaylistsComponent implements OnInit {
+export class MyPlaylistsComponent implements OnInit, ConfirmsLeave {
   private playlistService = inject(PlaylistService);
 
   playlists = signal<MyPlaylist[]>([]);
@@ -23,6 +25,9 @@ export class MyPlaylistsComponent implements OnInit {
   newName = signal('');
   editingId = signal<number | null>(null);
   error = signal('');
+
+  private editor = viewChild(PlaylistEditorComponent);
+  readonly leave = new LeaveConfirmation(() => this.editor()?.hasUnsavedChanges() ?? false);
 
   /** Each playlist with its associations ready to render: target link and status label. */
   items = computed(() => this.playlists().map(p => ({
@@ -75,15 +80,26 @@ export class MyPlaylistsComponent implements OnInit {
     this.playlistService.create(this.newName()).subscribe({
       next: res => {
         this.newName.set('');
-        this.editingId.set(res.id);
         this.reload();
+        this.openEditor(res.id);
       },
       error: err => this.fail(err),
     });
   }
 
   toggleEdit(id: number) {
-    this.editingId.update(current => (current === id ? null : id));
+    this.openEditor(this.editingId() === id ? null : id);
+  }
+
+  /** Closing the open editor or switching to another playlist asks first if the editor has unsaved changes. */
+  private openEditor(id: number | null) {
+    this.leave.confirm().then(leave => {
+      if (leave) this.editingId.set(id);
+    });
+  }
+
+  confirmLeave(): Promise<boolean> {
+    return this.leave.confirm();
   }
 
   onDeleted() {

@@ -57,3 +57,7 @@
 @if (hasMore()) {
   <button type="button" class="button my-playlists-load-more" (click)="loadMore()" i18n="@@myPlaylists.loadMore">Load more</button>
 }
+
+@if (leave.modalOpen()) {
+  <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
+}

@@ -53,7 +53,7 @@
   </aside>
 }
 <div class="formal">
-  <form #profileForm class="container" (submit)="onSubmit($event)" (input)="onFormInput()" (change)="onFormInput()">
+  <form #profileForm class="container" (submit)="onSubmit($event)" (input)="onFormInput()" (change)="onFormInput()" (focusin)="captureBaseline()" (pointerdown)="captureBaseline()">
     <fieldset>
       <legend><ng-container i18n="@@characterprofileedit.characterDetails">Character Details</ng-container></legend>
       <div class="fs-box hashelp">
@@ -131,3 +131,7 @@
     }
   </form>
 </div>
+
+@if (leave.modalOpen()) {
+  <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
+}

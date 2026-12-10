@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, signal, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { FormArray, FormControl, ReactiveFormsModule, FormsModule } from '@angular/forms';
 
 import { EpisodeService } from '../services/episode.service';
@@ -16,15 +16,18 @@ import { ShortMask } from '../models/Character';
 import { PreviewService } from '../services/preview.service';
 import { BoardService } from '../services/board.service';
 import { StandardWarning } from '../models/StandardWarning';
+import { UnsavedChangesModalComponent } from '../components/unsaved-changes-modal/unsaved-changes-modal.component';
+import { ConfirmsLeave, LeaveConfirmation } from '../guards/unsaved-changes.guard';
 
 @Component({
   selector: 'app-episode-create',
   host: { class: 'pun-page' },
-  imports: [ ReactiveFormsModule, FormsModule, FieldInputComponent, BreadcrumbsComponent],
+  imports: [ ReactiveFormsModule, FormsModule, FieldInputComponent, BreadcrumbsComponent, UnsavedChangesModalComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './episode-create.component.html',
 })
-export class EpisodeCreateComponent implements OnInit, OnChanges {
+export class EpisodeCreateComponent implements OnInit, OnChanges, ConfirmsLeave {
+  @ViewChild('episodeForm') episodeForm!: ElementRef<HTMLFormElement>;
   episodeService = inject(EpisodeService);
   characterService = inject(CharacterService);
   topicService = inject(TopicService);
@@ -124,6 +127,12 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
   activeMaskInputIndex: number | null = null;
   maskSuggestions = signal<ShortMask[]>([]);
 
+  readonly leave = new LeaveConfirmation(() => this.hasUnsavedChanges());
+  /** What the form held when the user first touched it; null until then. */
+  private baseline: string | null = null;
+  /** Content brought back from Preview has not been saved yet. */
+  private restoredFromPreview = false;
+
   constructor() {
     this.setupAutocomplete(0);
     this.setupMaskAutocomplete(0);
@@ -207,6 +216,7 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
         this.initialData = { custom_fields: { custom_fields: restored } } as any;
       }
 
+      this.restoredFromPreview = true;
       this.previewService.clear();
     }
 
@@ -435,9 +445,32 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
     return result;
   }
 
-  onSubmit(event: Event) {
-    event.preventDefault();
-    const form = event.target as HTMLFormElement;
+  /**
+   * Records the form's content the first time the user focuses or presses inside it,
+   * when the template, custom fields and initial data have all rendered.
+   */
+  captureBaseline() {
+    this.baseline ??= this.snapshot();
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.restoredFromPreview || (this.baseline !== null && this.snapshot() !== this.baseline);
+  }
+
+  confirmLeave(): Promise<boolean> {
+    return this.leave.confirm();
+  }
+
+  // Includes the typed names too: a character name typed but not picked is still a change.
+  private snapshot(): string {
+    return JSON.stringify({
+      request: this.buildRequest(this.episodeForm.nativeElement),
+      characters: this.characterControls.value,
+      masks: this.maskControls.value,
+    });
+  }
+
+  private buildRequest(form: HTMLFormElement): any {
     const formData = new FormData(form);
 
     const customFields: any = {};
@@ -471,6 +504,12 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
     if (!this.formSubmit.observed && this.arcId !== null) {
       request.arc_id = this.arcId;
     }
+    return request;
+  }
+
+  onSubmit(event: Event) {
+    event.preventDefault();
+    const request = this.buildRequest(event.target as HTMLFormElement);
 
     const isPreview = ((event as SubmitEvent).submitter as HTMLInputElement | null)?.name === 'preview';
 
@@ -498,6 +537,7 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
             returnUrl: this.router.url,
             formPayload: { ...request, _characterEntries: characterEntries, _maskEntries: maskEntries, _arcTitle: this.arcTitle }
           });
+          this.leave.allowNextLeave();
           this.router.navigate(['/preview']);
         },
         error: (err) => console.error('Preview failed', err)
@@ -529,6 +569,7 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
     } else {
       this.episodeService.createEpisode(request as CreateEpisodeRequest).subscribe({
         next: (response: any) => {
+          this.leave.allowNextLeave();
           if (response?.topic_id) {
             this.router.navigate(['/viewtopic', response.topic_id]);
           } else {
@@ -554,6 +595,8 @@ export class EpisodeCreateComponent implements OnInit, OnChanges {
   }
 
   onCancel() {
-    this.cancel.emit();
+    this.leave.confirm().then(leave => {
+      if (leave) this.cancel.emit();
+    });
   }
 }

@@ -40,6 +40,14 @@ export class PlaylistEditorComponent {
   error = signal('');
   busy = signal(false);
 
+  /** Changes not sent yet: every other action saves at once. An open track edit counts as one. */
+  hasUnsavedChanges = computed(() => {
+    const saved = this.playlist();
+    return (saved !== null && this.name() !== saved.name)
+      || this.newRows().some(row => row.title.trim() !== '' || row.url.trim() !== '')
+      || this.editingId() !== null;
+  });
+
   tracks = computed(() => (this.playlist()?.entries ?? []).map((entry, i, all) => ({
     entry,
     label: trackLabel(entry),

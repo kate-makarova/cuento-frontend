@@ -4,6 +4,7 @@ import { AuthService } from './services/auth.service';
 import {HomeComponent} from './home/home.component';
 import {ViewforumComponent} from './viewforum/viewforum.component';
 import {ViewtopicComponent} from './viewtopic/viewtopic.component';
+import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import {DirectChatComponent} from './direct-chat/direct-chat.component';
 import {AiChatComponent} from './ai-chat/ai-chat.component';
 import {UserProfileComponent} from './user-profile/user-profile.component';
@@ -137,6 +138,7 @@ export const routes: Routes = [
   },
   {
     path: 'episode-create',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./episode-create/episode-create.component').then(m => m.EpisodeCreateComponent),
     title: 'Create Scene',
     data: { pageId: 'pun-create-episode' }
@@ -162,6 +164,7 @@ export const routes: Routes = [
   {
     path: 'viewtopic/:id',
     component: ViewtopicComponent,
+    canDeactivate: [unsavedChangesGuard],
     data: { pageId: 'pun-viewtopic' }
   },
   {
@@ -220,6 +223,7 @@ export const routes: Routes = [
   },
   {
     path: 'my-playlists',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./my-playlists/my-playlists.component').then(m => m.MyPlaylistsComponent),
     title: 'My playlists',
     data: { pageId: 'pun-my-playlists' }
@@ -346,6 +350,7 @@ export const routes: Routes = [
   },
   {
     path: 'character-profile-update/:id',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./character-profile-edit/character-profile-edit.component').then(m => m.CharacterProfileEditComponent),
     title: 'Update Character Profile',
     data: { pageId: 'pun-character-profile-update' }

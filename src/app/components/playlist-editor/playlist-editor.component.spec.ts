@@ -191,4 +191,33 @@ describe('PlaylistEditorComponent', () => {
     expect(posts).toEqual([{ endpoint: 'playlist/delete/4', body: {} }]);
     expect(deleted).toBeTrue();
   });
+
+  describe('hasUnsavedChanges', () => {
+    const editor = () => fixture.componentInstance;
+
+    it('is false for a freshly loaded playlist', () => {
+      expect(editor().hasUnsavedChanges()).toBeFalse();
+    });
+
+    it('is true while the name differs from the saved one', () => {
+      editor().name.set('Mix 2');
+      expect(editor().hasUnsavedChanges()).toBeTrue();
+      editor().name.set('Mix');
+      expect(editor().hasUnsavedChanges()).toBeFalse();
+    });
+
+    it('is true while an "add tracks" row has text, but not for a blank one', () => {
+      editor().addRow();
+      expect(editor().hasUnsavedChanges()).toBeFalse();
+      editor().setRow(1, 'url', 'https://x.com/3.mp3');
+      expect(editor().hasUnsavedChanges()).toBeTrue();
+    });
+
+    it('is true while a track edit is open', () => {
+      editor().startEdit(playlist.entries[0]);
+      expect(editor().hasUnsavedChanges()).toBeTrue();
+      editor().cancelEdit();
+      expect(editor().hasUnsavedChanges()).toBeFalse();
+    });
+  });
 });
