@@ -1,14 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { PlaylistEditorComponent } from './playlist-editor.component';
 import { ApiService } from '../../services/api.service';
 import { Playlist } from '../../models/Playlist';
+import { SoundCloudTitleService } from '../../services/soundcloud-title.service';
 
 describe('PlaylistEditorComponent', () => {
   let fixture: ComponentFixture<PlaylistEditorComponent>;
   let playlist: Playlist;
   let posts: { endpoint: string; body: any }[];
   let failNextPost: string | null;
+  /** Title lookups the editor started, by link; the spec answers them. */
+  let lookups: Map<string, Subject<string | null>>;
 
   beforeEach(async () => {
     playlist = {
@@ -20,6 +23,14 @@ describe('PlaylistEditorComponent', () => {
     };
     posts = [];
     failNextPost = null;
+    lookups = new Map();
+    const titles = {
+      fetchTitle: (url: string): Observable<string | null> => {
+        const answer = new Subject<string | null>();
+        lookups.set(url, answer);
+        return answer;
+      },
+    };
     const api = {
       get: () => of(structuredClone(playlist)),
       post: (endpoint: string, body: any) => {
@@ -34,7 +45,7 @@ describe('PlaylistEditorComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [PlaylistEditorComponent],
-      providers: [{ provide: ApiService, useValue: api }],
+      providers: [{ provide: ApiService, useValue: api }, { provide: SoundCloudTitleService, useValue: titles }],
     }).compileComponents();
     fixture = TestBed.createComponent(PlaylistEditorComponent);
     fixture.componentRef.setInput('playlistId', 4);
@@ -181,6 +192,113 @@ describe('PlaylistEditorComponent', () => {
 
     expect(posts).toEqual([{ endpoint: 'playlist-entry/update/11', body: { title: 'Second', url: 'https://soundcloud.com/artist/second', source_site: 'soundcloud' } }]);
     expect(el().querySelector('.track-edit-picker')).toBeNull();
+  });
+
+  describe('SoundCloud title prefill', () => {
+    function rowInput(i: number, cls: string): HTMLInputElement {
+      return rows()[i].querySelector<HTMLInputElement>(cls)!;
+    }
+
+    function leaveLink(i: number) {
+      rowInput(i, '.track-url-input').dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    }
+
+    async function answer(url: string, title: string | null) {
+      lookups.get(url)!.next(title);
+      lookups.get(url)!.complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    function addButton(): HTMLButtonElement {
+      return addArea().querySelector<HTMLButtonElement>('.track-add-submit')!;
+    }
+
+    it('fills an untitled SoundCloud row once the user leaves its link, and waits for it before adding', async () => {
+      await fill('soundcloud', [['', 'https://soundcloud.com/a/one']]);
+      leaveLink(0);
+      expect(addButton().disabled).toBeTrue();
+      submit();
+      expect(posts).toEqual([]);
+
+      await answer('https://soundcloud.com/a/one', 'One by A');
+      expect(rowInput(0, '.track-title-input').value).toBe('One by A');
+      expect(addButton().disabled).toBeFalse();
+      submit();
+      expect(posts[0].body.entries).toEqual([{ title: 'One by A', url: 'https://soundcloud.com/a/one' }]);
+    });
+
+    it('leaves a title the user typed, before or while the lookup runs', async () => {
+      await fill('soundcloud', [['Mine', 'https://soundcloud.com/a/one'], ['', 'https://soundcloud.com/a/two']]);
+      leaveLink(0);
+      expect(lookups.has('https://soundcloud.com/a/one')).toBeFalse();
+
+      leaveLink(1);
+      type(rowInput(1, '.track-title-input'), 'Typed meanwhile');
+      await answer('https://soundcloud.com/a/two', 'Two by A');
+      expect(rowInput(1, '.track-title-input').value).toBe('Typed meanwhile');
+    });
+
+    it('drops an answer for a link the user has since changed', async () => {
+      await fill('soundcloud', [['', 'https://soundcloud.com/a/one']]);
+      leaveLink(0);
+      type(rowInput(0, '.track-url-input'), 'https://soundcloud.com/a/other');
+      await answer('https://soundcloud.com/a/one', 'One by A');
+      expect(rowInput(0, '.track-title-input').value).toBe('');
+    });
+
+    it('keeps the title empty when SoundCloud has none', async () => {
+      await fill('soundcloud', [['', 'https://soundcloud.com/a/one']]);
+      leaveLink(0);
+      await answer('https://soundcloud.com/a/one', null);
+      expect(rowInput(0, '.track-title-input').value).toBe('');
+      expect(addButton().disabled).toBeFalse();
+    });
+
+    it('looks nothing up for other services', async () => {
+      await fill('', [['', 'https://x.com/a.mp3']]);
+      leaveLink(0);
+      expect(lookups.size).toBe(0);
+    });
+
+    it('looks up rows that already hold a link when the service is switched to SoundCloud', async () => {
+      await fill('', [['', 'https://soundcloud.com/a/one']]);
+      type(addArea().querySelector('select')!, 'soundcloud');
+      fixture.detectChanges();
+      await answer('https://soundcloud.com/a/one', 'One by A');
+      expect(rowInput(0, '.track-title-input').value).toBe('One by A');
+    });
+
+    it('fills the edit row of an untitled SoundCloud track and waits for it before saving', async () => {
+      el().querySelectorAll<HTMLButtonElement>('.track-edit')[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const row = el().querySelectorAll('.playlist-editor-track')[1];
+      row.querySelector<HTMLInputElement>('app-audio-source-picker input')!.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      const save = row.querySelector<HTMLButtonElement>('app-audio-source-picker button')!;
+      expect(save.disabled).toBeTrue();
+
+      await answer('https://soundcloud.com/artist/second', 'Second by Artist');
+      expect(fixture.componentInstance.editTitle()).toBe('Second by Artist');
+      expect(save.disabled).toBeFalse();
+      save.click();
+      expect(posts[0].body.title).toBe('Second by Artist');
+    });
+
+    it('does not look up the edit row of a titled track', async () => {
+      playlist.entries[1].title = 'Kept';
+      fixture.componentRef.setInput('playlistId', 5);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      el().querySelectorAll<HTMLButtonElement>('.track-edit')[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      el().querySelectorAll('.playlist-editor-track')[1].querySelector<HTMLInputElement>('app-audio-source-picker input')!.dispatchEvent(new Event('blur'));
+      expect(lookups.size).toBe(0);
+    });
   });
 
   it('deletes the playlist after confirmation', () => {
