@@ -54,4 +54,24 @@ describe('AudioSourcePickerComponent', () => {
     fixture.componentInstance.submit();
     expect(picks[0]).toEqual({ sourceSite: 'spotify', url: 'https://open.spotify.com/track/x' });
   });
+
+  it('reports the source and trimmed link when the user leaves the link field', async () => {
+    await render();
+    const left: AudioPick[] = [];
+    fixture.componentInstance.linkLeft.subscribe(p => left.push(p));
+    choose('soundcloud', ' https://soundcloud.com/a/b ');
+    el().querySelector<HTMLInputElement>('input')!.dispatchEvent(new Event('blur'));
+    expect(left).toEqual([{ sourceSite: 'soundcloud', url: 'https://soundcloud.com/a/b' }]);
+    expect(picks).toEqual([]);
+  });
+
+  it('emits nothing while disabled', async () => {
+    await render();
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    const button = el().querySelector<HTMLButtonElement>('button')!;
+    expect(button.disabled).toBeTrue();
+    el().querySelector<HTMLInputElement>('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(picks).toEqual([]);
+  });
 });

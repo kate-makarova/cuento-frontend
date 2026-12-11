@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Observable } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 import { PlaylistService, trackLabel } from '../../services/playlist.service';
 import { AudioPick, AudioSourcePickerComponent, audioSources } from '../audio-source-picker/audio-source-picker.component';
 import { Playlist, PlaylistEntry } from '../../models/Playlist';
+import { SoundCloudTitleService } from '../../services/soundcloud-title.service';
 
 /** A row of the "add tracks" fieldset. */
 interface NewTrackRow {
@@ -23,6 +25,8 @@ const emptyRow = (): NewTrackRow => ({ title: '', url: '' });
 })
 export class PlaylistEditorComponent {
   private playlistService = inject(PlaylistService);
+  private soundCloudTitles = inject(SoundCloudTitleService);
+  private destroyRef = inject(DestroyRef);
 
   playlistId = input.required<number>();
   /** Emitted after any change, so the parent can refresh what it shows. */
@@ -39,6 +43,12 @@ export class PlaylistEditorComponent {
   editTitle = signal('');
   error = signal('');
   busy = signal(false);
+  /** SoundCloud title lookups in flight: Add tracks and Save wait for them, so a quick click does not save a track without its title. */
+  private pendingTitles = signal(0);
+  /** Add tracks and Save are off while a change is sent or a title is being looked up. */
+  waiting = computed(() => this.busy() || this.pendingTitles() > 0);
+  /** The link the edit row's title lookup is for; an answer for an older link is dropped. */
+  private editLink = '';
 
   /** Changes not sent yet: every other action saves at once. An open track edit counts as one. */
   hasUnsavedChanges = computed(() => {
@@ -119,8 +129,46 @@ export class PlaylistEditorComponent {
    * Sends every filled row as one request. Blank rows are dropped from the form first, so the
    * row numbers in a server error match the rows the user sees. The chosen service stays.
    */
+  /** Switching the new tracks to SoundCloud looks up the titles of rows already holding a link. */
+  setNewSource(source: string) {
+    this.newSource.set(source);
+    this.newRows().forEach((row, i) => {
+      if (row.url.trim()) this.prefillRowTitle(i);
+    });
+  }
+
+  /** The user left a new row's link field: an untitled SoundCloud row gets the track's title from SoundCloud. */
+  prefillRowTitle(index: number) {
+    const row = this.newRows()[index];
+    if (this.newSource() !== 'soundcloud' || !row || row.title.trim()) return;
+    this.lookUpTitle(row.url, title => {
+      const current = this.newRows()[index];
+      if (this.newSource() === 'soundcloud' && current?.url === row.url && !current.title.trim()) this.setRow(index, 'title', title);
+    });
+  }
+
+  /** The user left the edit row's link field: an untitled SoundCloud track gets its title from SoundCloud. */
+  prefillEditTitle(pick: AudioPick) {
+    const id = this.editingId();
+    this.editLink = pick.url;
+    if (pick.sourceSite !== 'soundcloud' || this.editTitle().trim()) return;
+    this.lookUpTitle(pick.url, title => {
+      if (this.editingId() === id && this.editLink === pick.url && !this.editTitle().trim()) this.editTitle.set(title);
+    });
+  }
+
+  private lookUpTitle(url: string, apply: (title: string) => void) {
+    this.pendingTitles.update(n => n + 1);
+    this.soundCloudTitles.fetchTitle(url).pipe(
+      finalize(() => this.pendingTitles.update(n => n - 1)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(title => {
+      if (title) apply(title);
+    });
+  }
+
   addTracks() {
-    if (this.busy()) return;
+    if (this.waiting()) return;
     const filled = this.newRows().filter(row => row.title.trim() || row.url.trim());
     if (filled.length === 0 || filled.some(row => !row.url.trim())) {
       this.error.set(this.urlRequired);
@@ -142,7 +190,7 @@ export class PlaylistEditorComponent {
 
   saveEdit(pick: AudioPick) {
     const id = this.editingId();
-    if (id === null || this.busy()) return;
+    if (id === null || this.waiting()) return;
     if (!pick.url) {
       this.error.set(this.urlRequired);
       return;

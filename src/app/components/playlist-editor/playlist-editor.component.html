@@ -20,7 +20,7 @@
             <input type="text" class="track-title-input" maxlength="255" placeholder="Title (optional)" i18n-placeholder="@@playlistEditor.titlePlaceholder"
               [ngModel]="editTitle()" (ngModelChange)="editTitle.set($event)" />
             <app-audio-source-picker class="track-edit-picker" [initialSource]="track.sourceSite" [initialUrl]="track.entry.url"
-              [actionLabel]="saveLabel" (picked)="saveEdit($event)" />
+              [actionLabel]="saveLabel" [disabled]="waiting()" (picked)="saveEdit($event)" (linkLeft)="prefillEditTitle($event)" />
             <button type="button" class="button" (click)="cancelEdit()" i18n="@@common.cancel">Cancel</button>
           } @else {
             <span class="track-label">{{ track.label }}</span>
@@ -38,7 +38,7 @@
     <div class="playlist-add-track">
       <label class="track-source">
         <span i18n="@@playlistEditor.source">Service</span>
-        <select name="new-source" [ngModel]="newSource()" (ngModelChange)="newSource.set($event)">
+        <select name="new-source" [ngModel]="newSource()" (ngModelChange)="setNewSource($event)">
           @for (option of sources; track option.value) {
             <option [value]="option.value">{{ option.label }}</option>
           }
@@ -51,7 +51,8 @@
             <span class="track-row-number">{{ $index + 1 }}.</span>
             <input type="text" class="track-title-input" maxlength="255" placeholder="Title (optional)" i18n-placeholder="@@playlistEditor.titlePlaceholder"
               [ngModel]="row.title" (ngModelChange)="setRow($index, 'title', $event)" />
-            <input type="text" class="track-url-input" placeholder="https://" [ngModel]="row.url" (ngModelChange)="setRow($index, 'url', $event)" />
+            <input type="text" class="track-url-input" placeholder="https://" [ngModel]="row.url" (ngModelChange)="setRow($index, 'url', $event)"
+              (blur)="prefillRowTitle($index)" />
             @if (canRemoveRows()) {
               <button type="button" class="button track-row-remove" (click)="removeRow($index)" title="Remove row" i18n-title="@@playlistEditor.removeRow">×</button>
             }
@@ -59,7 +60,7 @@
         }
         <button type="button" class="button track-row-add" (click)="addRow()" i18n="@@playlistEditor.addRow">Add row</button>
       </fieldset>
-      <button type="button" class="button track-add-submit" [disabled]="busy()" (click)="addTracks()" i18n="@@playlistEditor.addTracks">Add tracks</button>
+      <button type="button" class="button track-add-submit" [disabled]="waiting()" (click)="addTracks()" i18n="@@playlistEditor.addTracks">Add tracks</button>
     </div>
   }
 </div>

@@ -33,8 +33,12 @@ export class AudioSourcePickerComponent {
   initialSource = input('');
   initialUrl = input('');
   actionLabel = input($localize`:@@postform.audioInsert:Insert`);
+  /** Turns the submit button (and Enter in the link field) off. */
+  disabled = input(false);
   /** Emitted on submit with the trimmed link, which may be empty. */
   picked = output<AudioPick>();
+  /** Emitted when the user leaves the link field, with the source and the trimmed link. */
+  linkLeft = output<AudioPick>();
 
   source = linkedSignal(() => this.initialSource());
   url = linkedSignal(() => this.initialUrl());
@@ -42,6 +46,14 @@ export class AudioSourcePickerComponent {
   readonly sources = audioSources();
 
   submit() {
-    this.picked.emit({ sourceSite: this.source(), url: this.url().trim() });
+    if (!this.disabled()) this.picked.emit(this.pick());
+  }
+
+  leaveLink() {
+    this.linkLeft.emit(this.pick());
+  }
+
+  private pick(): AudioPick {
+    return { sourceSite: this.source(), url: this.url().trim() };
   }
 }
