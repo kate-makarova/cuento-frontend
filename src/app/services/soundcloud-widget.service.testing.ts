@@ -1,22 +1,39 @@
-import { SoundCloudApi, SoundCloudWidget, SoundCloudWidgetService } from './soundcloud-widget.service';
+import { SoundCloudApi, SoundCloudProgress, SoundCloudWidget, SoundCloudWidgetService } from './soundcloud-widget.service';
 
-/** A SoundCloud widget for specs: records play/pause calls and lets the spec fire the widget's events. */
+/** A SoundCloud widget for specs: records the calls made to it and lets the spec fire the widget's events. */
 export class FakeSoundCloudWidget implements SoundCloudWidget {
   plays = 0;
   pauses = 0;
-  private callbacks = new Map<string, (() => void)[]>();
+  loaded: string[] = [];
+  seeks: number[] = [];
+  duration = 0;
+  private callbacks = new Map<string, ((data?: SoundCloudProgress) => void)[]>();
+  private loadCallback: (() => void) | null = null;
 
   constructor(public iframe: HTMLIFrameElement) {}
 
-  bind(event: string, callback: () => void) {
+  bind(event: string, callback: (data?: SoundCloudProgress) => void) {
     this.callbacks.set(event, [...(this.callbacks.get(event) ?? []), callback]);
   }
 
   play() { this.plays++; }
   pause() { this.pauses++; }
+  seekTo(milliseconds: number) { this.seeks.push(milliseconds); }
+  getDuration(callback: (milliseconds: number) => void) { callback(this.duration); }
 
-  fire(event: 'ready' | 'play' | 'finish') {
-    (this.callbacks.get(event) ?? []).forEach(cb => cb());
+  load(url: string, options: { callback?: () => void }) {
+    this.loaded.push(url);
+    this.loadCallback = options.callback ?? null;
+  }
+
+  /** Finishes the last load() as the real widget does once the new track is ready. */
+  finishLoad() {
+    this.loadCallback?.();
+    this.loadCallback = null;
+  }
+
+  fire(event: 'ready' | 'play' | 'pause' | 'finish' | 'playProgress', data?: SoundCloudProgress) {
+    (this.callbacks.get(event) ?? []).forEach(cb => cb(data));
   }
 }
 
@@ -31,7 +48,7 @@ export class FakeSoundCloudWidgetService implements Pick<SoundCloudWidgetService
       const w = new FakeSoundCloudWidget(iframe);
       this.widgets.push(w);
       return w;
-    }, { Events: { READY: 'ready', PLAY: 'play', FINISH: 'finish' } });
+    }, { Events: { READY: 'ready', PLAY: 'play', PAUSE: 'pause', FINISH: 'finish', PLAY_PROGRESS: 'playProgress' } });
     return Promise.resolve({ Widget: widget });
   }
 }

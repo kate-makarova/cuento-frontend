@@ -2,28 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
-import { PlaylistPageComponent, nextPlayAllTrack } from './playlist-page.component';
+import { PlaylistPageComponent } from './playlist-page.component';
 import { ApiService } from '../services/api.service';
-import { Playlist, PlaylistEntry } from '../models/Playlist';
+import { Playlist } from '../models/Playlist';
+import { PlayerService } from '../services/player.service';
 import { SoundCloudWidgetService } from '../services/soundcloud-widget.service';
 import { FakeSoundCloudWidgetService } from '../services/soundcloud-widget.service.testing';
-
-function entry(id: number, sourceSite: string | null): PlaylistEntry {
-  return { id, title: null, url: 'https://x.com/' + id, source_site: sourceSite, position: id, player_html: '' };
-}
-
-describe('nextPlayAllTrack', () => {
-  const entries = [entry(1, 'spotify'), entry(2, null), entry(3, 'archive'), entry(4, 'soundcloud'), entry(5, 'bandcamp')];
-  const cases: { name: string; entries: PlaylistEntry[]; after: number; expected: number | null }[] = [
-    { name: 'first playable from the start', entries, after: -1, expected: 1 },
-    { name: 'skips other services', entries, after: 1, expected: 3 },
-    { name: 'none left after the last playable', entries, after: 3, expected: null },
-    { name: 'from an unplayable track picked by hand', entries, after: 2, expected: 3 },
-    { name: 'empty playlist', entries: [], after: -1, expected: null },
-    { name: 'only other services', entries: [entry(1, 'spotify'), entry(2, 'bandcamp')], after: -1, expected: null },
-  ];
-  cases.forEach(c => it(c.name, () => expect(nextPlayAllTrack(c.entries, c.after)).toBe(c.expected)));
-});
 
 describe('PlaylistPageComponent', () => {
   let playlist: Playlist;
@@ -87,119 +71,65 @@ describe('PlaylistPageComponent', () => {
     expect(el().querySelector('.playlist-not-found')).not.toBeNull();
   });
 
-  describe('Play all', () => {
-    let play: jasmine.Spy;
+  describe('Open player', () => {
+    let player: PlayerService;
     let pause: jasmine.Spy;
 
     beforeEach(() => {
-      play = spyOn(HTMLMediaElement.prototype, 'play').and.returnValue(Promise.resolve());
+      spyOn(HTMLMediaElement.prototype, 'play').and.returnValue(Promise.resolve());
       pause = spyOn(HTMLMediaElement.prototype, 'pause');
+      player = TestBed.inject(PlayerService);
       playlist.entries.splice(1, 0, { id: 12, title: 'Theme', url: 'https://open.spotify.com/track/1', source_site: 'spotify', position: 2,
         player_html: '<iframe src="https://open.spotify.com/embed/track/1"></iframe>' });
     });
 
-    async function open() {
-      await harness.navigateByUrl('/playlist/4');
-      await harness.fixture.whenStable();
-      soundCloud.widgets[0].fire('ready');
-    }
-
-    async function settle() {
-      await harness.fixture.whenStable();
-      harness.detectChanges();
-    }
-
-    function button(cls: string) {
-      return el().querySelector<HTMLButtonElement>(cls);
-    }
-
-    function playingTracks(): number[] {
-      return Array.from(el().querySelectorAll('.playlist-track'))
-        .map((li, i) => li.classList.contains('playlist-track-playing') ? i : -1).filter(i => i >= 0);
+    function button(): HTMLButtonElement | null {
+      return el().querySelector<HTMLButtonElement>('.playlist-open-player');
     }
 
     it('is offered with a hint naming the sources it plays', async () => {
-      await open();
-      const btn = button('.playlist-play-all')!;
-      expect(btn.textContent?.trim()).toBe('Play all');
-      expect(btn.title).toContain('SoundCloud');
-      expect(button('.playlist-stop')).toBeNull();
+      await harness.navigateByUrl('/playlist/4');
+      expect(button()?.textContent?.trim()).toBe('Open player');
+      expect(button()?.title).toContain('SoundCloud');
     });
 
     it('is not offered when no track is a direct file or SoundCloud', async () => {
       playlist.entries = [playlist.entries[1]];
       await harness.navigateByUrl('/playlist/4');
-      expect(button('.playlist-play-all')).toBeNull();
+      expect(button()).toBeNull();
     });
 
-    it('plays the tracks in turn, skips other services, and ends after the last one', async () => {
-      await open();
-      button('.playlist-play-all')!.click();
-      await settle();
-      expect(play).toHaveBeenCalledTimes(1);
-      expect(playingTracks()).toEqual([0]);
-      expect(button('.playlist-stop')?.textContent?.trim()).toBe('Stop');
-
-      el().querySelector('audio')!.dispatchEvent(new Event('ended'));
-      await settle();
-      expect(soundCloud.widgets[0].plays).toBe(1);
-      expect(playingTracks()).toEqual([2]);
-
-      soundCloud.widgets[0].fire('finish');
-      await settle();
-      expect(playingTracks()).toEqual([]);
-      expect(button('.playlist-play-all')).not.toBeNull();
-    });
-
-    it('stops the current track on Stop', async () => {
-      await open();
-      button('.playlist-play-all')!.click();
-      await settle();
-      button('.playlist-stop')!.click();
-      await settle();
-      expect(pause).toHaveBeenCalled();
-      expect(playingTracks()).toEqual([]);
-      expect(button('.playlist-play-all')).not.toBeNull();
-    });
-
-    it('gives up when the browser refuses to start a track', async () => {
-      play.and.returnValue(Promise.reject(new Error('NotAllowedError')));
-      await open();
-      button('.playlist-play-all')!.click();
-      await settle();
-      expect(playingTracks()).toEqual([]);
-      expect(button('.playlist-play-all')).not.toBeNull();
-    });
-
-    it('carries on from a track started by hand', async () => {
-      await open();
-      button('.playlist-play-all')!.click();
-      await settle();
-      soundCloud.widgets[0].fire('play');
-      await settle();
-      expect(pause).toHaveBeenCalled();
-      expect(playingTracks()).toEqual([2]);
-    });
-
-    it('ignores tracks played by hand when Play all is not running', async () => {
-      await open();
-      soundCloud.widgets[0].fire('play');
-      soundCloud.widgets[0].fire('finish');
-      await settle();
-      expect(playingTracks()).toEqual([]);
-      expect(play).not.toHaveBeenCalled();
-    });
-
-    it('stops when the editor opens', async () => {
+    it('is not offered while editing', async () => {
       playlist.can_edit = true;
-      await open();
-      button('.playlist-play-all')!.click();
-      await settle();
-      button('.playlist-edit')!.click();
-      await settle();
+      await harness.navigateByUrl('/playlist/4');
+      el().querySelector<HTMLButtonElement>('.playlist-edit')!.click();
+      harness.detectChanges();
+      expect(button()).toBeNull();
+    });
+
+    it('hands the playlist to the floating player', async () => {
+      await harness.navigateByUrl('/playlist/4');
+      button()!.click();
+      expect(player.queue()?.playlistId).toBe(4);
+      expect(player.queue()?.tracks.map(t => t.url)).toEqual(['https://x.com/charge.mp3', 'https://soundcloud.com/band/retreat']);
+    });
+
+    it('pauses the floating player when a track is started on the page', async () => {
+      await harness.navigateByUrl('/playlist/4');
+      player.onStarted();
+      el().querySelector('audio')!.dispatchEvent(new Event('play'));
+      expect(player.playing()).toBeFalse();
+    });
+
+    it('pauses the tracks on the page when the floating player starts', async () => {
+      await harness.navigateByUrl('/playlist/4');
+      await harness.fixture.whenStable();
+      soundCloud.widgets[0].fire('ready');
+      player.onStarted();
+      harness.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
       expect(pause).toHaveBeenCalled();
-      expect(button('.playlist-play-all')).toBeNull();
-      expect(button('.playlist-stop')).toBeNull();
+      expect(soundCloud.widgets[0].pauses).toBe(1);
     });
   });
 });

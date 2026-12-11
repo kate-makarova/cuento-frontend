@@ -1,14 +1,25 @@
 import { DOCUMENT, Injectable, RendererFactory2, inject } from '@angular/core';
 
-/** The part of SoundCloud's Widget API (https://w.soundcloud.com/player/api.js) the playlist uses. */
+/** Sent with SoundCloud's PLAY_PROGRESS event; positions are in milliseconds. */
+export interface SoundCloudProgress {
+  currentPosition: number;
+}
+
+/** The part of SoundCloud's Widget API (https://w.soundcloud.com/player/api.js) the playlist and the player use. */
 export interface SoundCloudWidget {
-  bind(event: string, callback: () => void): void;
+  bind(event: string, callback: (data?: SoundCloudProgress) => void): void;
   play(): void;
   pause(): void;
+  /** Replaces the widget's track; the callback runs once the new track is ready. Bound events stay bound. */
+  load(url: string, options: { callback?: () => void }): void;
+  seekTo(milliseconds: number): void;
+  getDuration(callback: (milliseconds: number) => void): void;
 }
 
 export interface SoundCloudApi {
-  Widget: ((iframe: HTMLIFrameElement) => SoundCloudWidget) & { Events: { READY: string; PLAY: string; FINISH: string } };
+  Widget: ((iframe: HTMLIFrameElement) => SoundCloudWidget) & {
+    Events: { READY: string; PLAY: string; PAUSE: string; FINISH: string; PLAY_PROGRESS: string };
+  };
 }
 
 const API_URL = 'https://w.soundcloud.com/player/api.js';
