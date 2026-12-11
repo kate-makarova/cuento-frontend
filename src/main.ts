@@ -12,6 +12,7 @@ import { TooltipBoxComponent } from './app/components/tooltip-box/tooltip-box.co
 import { AngularLocaleLoaders, activateLocale, chooseLocale, readRuntimeLocales } from './app/runtime-locales/runtime-locales';
 import { RUNTIME_TEMPLATES, prepareRuntimeTemplates, readRuntimeTemplates } from './app/runtime-templates/runtime-templates';
 import { HEADER_OVERRIDABLE } from './app/components/header/header.component';
+import { NAVLINKS_OVERRIDABLE } from './app/components/navlinks/navlinks.component';
 
 // Explicit static imports so esbuild bundles only what's listed here.
 // The backend names one of these keys as a locale's angularLocale.
@@ -59,7 +60,7 @@ async function bootstrap(): Promise<void> {
   // The header is on every page, so it compiles before the first render; the rest compile on first use.
   const [localeId, runtimeTemplates] = await Promise.all([
     activateLocale(locale, ANGULAR_LOCALES),
-    prepareRuntimeTemplates(readRuntimeTemplates(window.__cuentoRuntimeTemplates), [HEADER_OVERRIDABLE]),
+    prepareRuntimeTemplates(readRuntimeTemplates(window.__cuentoRuntimeTemplates), [HEADER_OVERRIDABLE, NAVLINKS_OVERRIDABLE]),
   ]);
   const config = {
     ...appConfig,

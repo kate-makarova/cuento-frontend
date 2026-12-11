@@ -36,7 +36,7 @@
                 "output": "assets"
               },
               {
-                "glob": "{header,category,footer-statistics,episode-header,character-sheet-header,wanted-character-header,wanted-character-card}/*.component.html",
+                "glob": "{header,navlinks,category,footer-statistics,episode-header,character-sheet-header,wanted-character-header,wanted-character-card}/*.component.html",
                 "input": "src/app/components",
                 "output": "template-defaults"
               }

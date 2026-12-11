@@ -27,6 +27,7 @@ describe('ComponentTemplateService', () => {
     const cases: { name: string; component: string; source: string; valid: boolean }[] = [
       { name: 'valid template using the component\'s state', component: 'src/app/components/category', source: '<h2>{{ category.name }}</h2>', valid: true },
       { name: 'valid template using an imported directive', component: 'src/app/components/header', source: '<div id="pun-navlinks" app-navlinks></div><h1>{{ title() }}</h1>', valid: true },
+      { name: 'valid navlinks template using routerLink', component: 'src/app/components/navlinks', source: '<ul><li><a routerLink="/">Home</a></li>@if (isAuthenticated()) { <li>in</li> }</ul>', valid: true },
       { name: 'invalid expression', component: 'src/app/components/category', source: '<h2>{{ category.name + }}</h2>', valid: false },
       { name: 'unclosed control flow block', component: 'src/app/components/header', source: '@if (currentUser()) { <p>hi</p>', valid: false },
       { name: 'unknown component', component: 'src/app/components/nope', source: '<p></p>', valid: false },

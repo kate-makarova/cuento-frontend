@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { OverridableComponent, findTemplateError } from '../runtime-templates/runtime-templates';
 import { HEADER_OVERRIDABLE } from '../components/header/header.component';
+import { NAVLINKS_OVERRIDABLE } from '../components/navlinks/navlinks.component';
 import { CATEGORY_OVERRIDABLE } from '../components/category/category.component';
 import { FOOTER_STATISTICS_OVERRIDABLE } from '../components/footer-statistics/footer-statistics.component';
 import { EPISODE_HEADER_OVERRIDABLE } from '../components/episode-header/episode-header.component';
@@ -12,7 +13,7 @@ import { WANTED_CHARACTER_CARD_OVERRIDABLE } from '../components/wanted-characte
 
 const OVERRIDABLE_BY_KEY: Record<string, OverridableComponent> = Object.fromEntries(
   [
-    HEADER_OVERRIDABLE, CATEGORY_OVERRIDABLE, FOOTER_STATISTICS_OVERRIDABLE, EPISODE_HEADER_OVERRIDABLE,
+    HEADER_OVERRIDABLE, NAVLINKS_OVERRIDABLE, CATEGORY_OVERRIDABLE, FOOTER_STATISTICS_OVERRIDABLE, EPISODE_HEADER_OVERRIDABLE,
     CHARACTER_SHEET_HEADER_OVERRIDABLE, WANTED_CHARACTER_HEADER_OVERRIDABLE, WANTED_CHARACTER_CARD_OVERRIDABLE,
   ].map(component => [component.key, component]),
 );

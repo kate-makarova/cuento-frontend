@@ -6,11 +6,15 @@ import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
 import { AdditionalNavlinkService } from '../../services/additional-navlink.service';
 import { AdditionalNavlink, AdditionalNavlinkType } from '../../models/AdditionalNavlink';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
 
+export const NAVLINKS_IMPORTS = [RouterLink];
+
+// Rendered by NavlinksSlotDirective into the page's [app-navlinks] element; templates never use this selector.
 @Component({
-  selector: '[app-navlinks]',
+  selector: '[app-navlinks-content]',
   standalone: true,
-  imports: [RouterLink],
+  imports: NAVLINKS_IMPORTS,
   templateUrl: './navlinks.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class.nav-open]': 'menuOpen()' },
@@ -74,3 +78,6 @@ export class NavlinksComponent {
     }
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const NAVLINKS_OVERRIDABLE: OverridableComponent = { key: 'navlinks', base: NavlinksComponent, imports: NAVLINKS_IMPORTS };
