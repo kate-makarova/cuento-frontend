@@ -12,14 +12,10 @@
     @if (p.can_edit && !editing()) {
       <button type="button" class="button playlist-edit" (click)="openEditor()" i18n="@@playlist.edit">Edit playlist</button>
     }
-    @if (canPlayAll() && !editing()) {
-      @if (playingIndex() === null) {
-        <button type="button" class="button playlist-play-all" (click)="playAll()"
-                i18n-title="@@playlist.playAllHint" title="Plays direct audio files and SoundCloud tracks one after another; tracks from other services are skipped."
-                i18n="@@playlist.playAll">Play all</button>
-      } @else {
-        <button type="button" class="button playlist-stop" (click)="stopPlaying()" i18n="@@playlist.stopPlaying">Stop</button>
-      }
+    @if (canOpenPlayer() && !editing()) {
+      <button type="button" class="button playlist-open-player" (click)="openPlayer()"
+              i18n-title="@@playlist.openPlayerHint" title="Plays direct audio files and SoundCloud tracks one after another; tracks from other services are skipped."
+              i18n="@@playlist.openPlayer">Open player</button>
     }
   </div>
 
@@ -29,12 +25,12 @@
   } @else {
     <ol class="playlist-tracks">
       @for (entry of p.entries; track entry.id) {
-        <li class="playlist-track" [class.playlist-track-playing]="playingIndex() === $index">
+        <li class="playlist-track">
           @if (entry.title) {
             <span class="playlist-track-title">{{ entry.title }}</span>
           }
           <div class="playlist-track-player" [innerHTML]="entry.player_html | safeHtml"
-               [appTrackPlayer]="entry.source_site" (started)="onTrackStarted($index)" (ended)="onTrackEnded($index)"></div>
+               [appTrackPlayer]="entry.source_site" (started)="onTrackStarted()"></div>
         </li>
       } @empty {
         <li class="playlist-empty" i18n="@@playlist.empty">This playlist has no tracks yet.</li>

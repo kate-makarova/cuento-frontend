@@ -1,4 +1,5 @@
-import { Component, HostListener, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, HostListener, signal, ChangeDetectionStrategy, inject } from '@angular/core';
+import { PlayerService } from '../../services/player.service';
 
 @Component({
   selector: 'app-scroll-nav',
@@ -6,9 +7,13 @@ import { Component, HostListener, signal, ChangeDetectionStrategy } from '@angul
   styleUrl: './scroll-nav.component.css',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
-  host: { style: 'position:fixed;bottom:24px;right:16px;display:flex;flex-direction:column;gap:6px;z-index:100;pointer-events:none' },
+  host: {
+    '[class.scroll-nav-above-player]': 'player.isOpen()',
+    style: 'position:fixed;right:16px;display:flex;flex-direction:column;gap:6px;z-index:100;pointer-events:none',
+  },
 })
 export class ScrollNavComponent {
+  protected player = inject(PlayerService);
   showUp = signal(false);
   showDown = signal(true);
 

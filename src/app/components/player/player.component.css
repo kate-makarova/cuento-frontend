@@ -1,0 +1,129 @@
+/* The host stays in the page flow: on narrow screens it reserves room at the bottom so the stripe does not cover the footer. */
+:host {
+  display: block;
+}
+
+.cuento-player {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 101;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "info close"
+    "controls controls"
+    "progress progress";
+  gap: 6px;
+  align-items: center;
+  background: var(--cuento-player-background, #fff);
+  color: var(--cuento-player-color, #222);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  font-size: 0.875rem;
+}
+
+.cuento-player-info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cuento-player-title,
+.cuento-player-playlist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cuento-player-title {
+  font-weight: bold;
+}
+
+.cuento-player-playlist {
+  font-size: 0.8em;
+}
+
+.cuento-player-controls {
+  grid-area: controls;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cuento-player-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 32px;
+  padding: 0 6px;
+}
+
+.cuento-player-progress {
+  grid-area: progress;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cuento-player-seek {
+  flex: 1;
+  min-width: 0;
+}
+
+.cuento-player-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8em;
+}
+
+.cuento-player-close {
+  grid-area: close;
+  align-self: start;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+/* The SoundCloud widget plays without being seen; a tiny off-screen box keeps browsers from skipping its iframe. */
+.cuento-player-soundcloud {
+  position: fixed;
+  left: -10px;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  :host(.cuento-player-open) {
+    height: 72px;
+  }
+
+  .cuento-player {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-width: none;
+    padding: 6px 10px;
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas:
+      "info controls close"
+      "progress progress progress";
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}
