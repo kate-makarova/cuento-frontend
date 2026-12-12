@@ -1,3 +1,18 @@
+<ng-template #settingField let-setting let-prefix="prefix">
+  <div class="field-row">
+    <label [for]="prefix + setting.setting_name">{{ settingLabels[setting.setting_name] ?? setting.setting_name }}</label>
+    @if (isToggle(setting)) {
+      <span class="toggle">
+        <input [id]="prefix + setting.setting_name" type="checkbox" role="switch" [name]="setting.setting_name"
+               [checked]="isOn(setting)" (change)="setToggle(setting, $any($event.target).checked)" />
+        <span class="toggle-track" aria-hidden="true"></span>
+      </span>
+    } @else {
+      <input [id]="prefix + setting.setting_name" type="text" [(ngModel)]="setting.setting_value" [name]="setting.setting_name" [disabled]="setting.setting_name === 'image_hosting'" />
+    }
+  </div>
+</ng-template>
+
 <div class="settings-container">
   <h2 i18n="@@admin.settings">Settings</h2>
 
@@ -6,10 +21,7 @@
       <fieldset>
         <legend>{{ group.legend }}</legend>
         @for (setting of group.settings; track setting.setting_name) {
-          <div class="field-row">
-            <label [for]="setting.setting_name">{{ settingLabels[setting.setting_name] ?? setting.setting_name }}</label>
-            <input [id]="setting.setting_name" type="text" [(ngModel)]="setting.setting_value" [name]="setting.setting_name" />
-          </div>
+          <ng-container *ngTemplateOutlet="settingField; context: { $implicit: setting, prefix: '' }" />
         }
       </fieldset>
 
@@ -26,10 +38,7 @@
       <fieldset>
         <legend i18n="@@adminSettings.superadminSettings">Superadmin: AI Model Pool</legend>
         @for (setting of superadminSettings; track setting.setting_name) {
-          <div class="field-row">
-            <label [for]="'sa-' + setting.setting_name">{{ settingLabels[setting.setting_name] ?? setting.setting_name }}</label>
-            <input [id]="'sa-' + setting.setting_name" type="text" [(ngModel)]="setting.setting_value" [name]="setting.setting_name" />
-          </div>
+          <ng-container *ngTemplateOutlet="settingField; context: { $implicit: setting, prefix: 'sa-' }" />
         }
       </fieldset>
 
@@ -46,10 +55,7 @@
       <fieldset>
         <legend i18n="@@adminSettings.imageUploadSettings">Image upload settings</legend>
         @for (setting of imageUploadSettings; track setting.setting_name) {
-          <div class="field-row">
-            <label [for]="'img-' + setting.setting_name">{{ settingLabels[setting.setting_name] ?? setting.setting_name }}</label>
-            <input [id]="'img-' + setting.setting_name" type="text" [(ngModel)]="setting.setting_value" [name]="setting.setting_name" [disabled]="setting.setting_name === 'image_hosting'" />
-          </div>
+          <ng-container *ngTemplateOutlet="settingField; context: { $implicit: setting, prefix: 'img-' }" />
         }
       </fieldset>
 

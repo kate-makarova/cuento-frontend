@@ -1,5 +1,6 @@
 import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GlobalSettingsService } from '../../services/global-settings.service';
 import { AuthService } from '../../services/auth.service';
@@ -53,6 +54,25 @@ const IMAGE_UPLOAD_SETTING_NAMES = new Set([
   'use_image_proxy',
 ]);
 
+// Settings stored as 'y' / 'n', rendered as a toggle instead of a text input.
+const TOGGLE_SETTING_NAMES = new Set([
+  'visual_navlinks_after_header_panel',
+  'user_avatar_less',
+  'auto_archiving_enabled',
+  'auto_archiving_show_page_link',
+  'allow_guests_create_claims',
+  'allow_users_create_claims',
+  'allow_guests_create_factions',
+  'allow_users_create_factions',
+  'allow_add_faction',
+  'use_character_list_order',
+  'use_rating_system',
+  'show_content_warnings',
+  'use_image_uploading',
+  'use_image_proxy',
+  'openrouter_use_free_only',
+]);
+
 const SUPERADMIN_SETTING_NAMES = ['model_pool_source', 'openrouter_api_key', 'openrouter_use_free_only'];
 
 const SETTING_LABELS: Record<string, string> = {
@@ -65,7 +85,7 @@ const SETTING_LABELS: Record<string, string> = {
   visual_navlinks_after_header_panel: $localize`:@@adminSettings.visual_navlinks_after_header_panel:Render navlinks after header panel`,
   user_avatar_width: $localize`:@@adminSettings.user_avatar_width:Avatar width`,
   user_avatar_height: $localize`:@@adminSettings.user_avatar_height:Avatar height`,
-  user_avatar_less: $localize`:@@adminSettings.user_avatar_less:Allow smaller user avatar (y/n)`,
+  user_avatar_less: $localize`:@@adminSettings.user_avatar_less:Allow smaller user avatar`,
   character_avatar_width: $localize`:@@adminSettings.character_avatar_width:Character sheet avatar width`,
   character_avatar_height: $localize`:@@adminSettings.character_avatar_height:Character sheet avatar height`,
 
@@ -93,13 +113,13 @@ const SETTING_LABELS: Record<string, string> = {
 
   model_pool_source: $localize`:@@adminSettings.model_pool_source:Model pool source ("db" or "openrouter")`,
   openrouter_api_key: $localize`:@@adminSettings.openrouter_api_key:OpenRouter API key`,
-  openrouter_use_free_only: $localize`:@@adminSettings.openrouter_use_free_only:Use free models only ("y" or "n")`,
+  openrouter_use_free_only: $localize`:@@adminSettings.openrouter_use_free_only:Use free models only`,
 };
 
 @Component({
   selector: 'app-admin-settings',
   host: { class: 'pun-page' },
-  imports: [ FormsModule, SaveButtonComponent],
+  imports: [FormsModule, NgTemplateOutlet, SaveButtonComponent],
   standalone: true,
   templateUrl: './admin-settings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -142,6 +162,18 @@ export class AdminSettingsComponent implements OnInit {
       .filter(s => IMAGE_UPLOAD_SETTING_NAMES.has(s.setting_name))
       .map(s => s.setting_name === 'image_hosting' ? { ...s, setting_value: 'imgbb' } : s)
       .sort((a, b) => order.indexOf(a.setting_name) - order.indexOf(b.setting_name));
+  }
+
+  isToggle(setting: Setting): boolean {
+    return TOGGLE_SETTING_NAMES.has(setting.setting_name);
+  }
+
+  isOn(setting: Setting): boolean {
+    return setting.setting_value === 'y';
+  }
+
+  setToggle(setting: Setting, on: boolean) {
+    setting.setting_value = on ? 'y' : 'n';
   }
 
   ngOnInit() {
