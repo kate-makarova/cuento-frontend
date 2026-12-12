@@ -12,3 +12,14 @@
 .scroll-nav-btn {
   pointer-events: auto;
 }
+
+/* Clear of the floating player: its box in the corner, or the stripe along the bottom on narrow screens. */
+:host(.scroll-nav-above-player) {
+  bottom: 140px;
+}
+
+@media (max-width: 768px) {
+  :host(.scroll-nav-above-player) {
+    bottom: 88px;
+  }
+}

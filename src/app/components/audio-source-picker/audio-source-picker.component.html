@@ -1,0 +1,10 @@
+<span class="audio-source-picker">
+  <select name="audio-source" [ngModel]="source()" (ngModelChange)="source.set($event)" (mousedown)="$event.stopPropagation()">
+    @for (option of sources; track option.value) {
+      <option [value]="option.value">{{ option.label }}</option>
+    }
+  </select>
+  <input type="text" name="audio-url" placeholder="https://" [ngModel]="url()" (ngModelChange)="url.set($event)"
+    (mousedown)="$event.stopPropagation()" (keydown.enter)="$event.preventDefault(); submit()" (blur)="leaveLink()" />
+  <button type="button" class="button audio-source-submit" [disabled]="disabled()" (mousedown)="$event.preventDefault()" (click)="submit()">{{ actionLabel() }}</button>
+</span>

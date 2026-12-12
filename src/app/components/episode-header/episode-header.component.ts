@@ -12,6 +12,7 @@ import { CharacterService } from '../../services/character.service';
 import { BoardService } from '../../services/board.service';
 import { CroppedImageFieldComponent } from '../cropped-image-field/cropped-image-field.component';
 import { EpisodeActionsModalComponent } from '../episode-actions-modal/episode-actions-modal.component';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
 
 export interface EpisodeCustomAvatarState {
   character_id: number;
@@ -22,9 +23,11 @@ export interface EpisodeCustomAvatarState {
   urlInput: string;
 }
 
+export const EPISODE_HEADER_IMPORTS = [RouterLink, FieldDisplayComponent, CroppedImageFieldComponent, EpisodeActionsModalComponent];
+
 @Component({
   selector: 'app-episode-header',
-  imports: [RouterLink, FieldDisplayComponent, CroppedImageFieldComponent, EpisodeActionsModalComponent],
+  imports: EPISODE_HEADER_IMPORTS,
   templateUrl: './episode-header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
@@ -246,3 +249,6 @@ export class EpisodeHeaderComponent implements OnInit, OnChanges {
     }).sort((a, b) => a.order - b.order);
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const EPISODE_HEADER_OVERRIDABLE: OverridableComponent = { key: 'episode-header', base: EpisodeHeaderComponent, imports: EPISODE_HEADER_IMPORTS };

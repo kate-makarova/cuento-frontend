@@ -6,10 +6,12 @@ import {takeUntil} from 'rxjs/operators';
 import {BoardService} from '../services/board.service';
 import {CategoryService} from '../services/category.service';
 import {NotificationService} from '../services/notification.service';
-import {FooterStatisticsComponent} from '../components/footer-statistics/footer-statistics.component';
+import {NgComponentOutlet} from '@angular/common';
+import {FOOTER_STATISTICS_OVERRIDABLE} from '../components/footer-statistics/footer-statistics.component';
 import { RouterLinksDirective } from '../directives/router-links.directive';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
-import { CategoryComponent } from '../components/category/category.component';
+import { CategorySlotDirective } from '../components/category/category-slot.directive';
+import { overridableComponent } from '../runtime-templates/runtime-templates';
 
 @Component({
   selector: 'app-home',
@@ -19,10 +21,10 @@ import { CategoryComponent } from '../components/category/category.component';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     RouterLink,
-    FooterStatisticsComponent,
+    NgComponentOutlet,
     RouterLinksDirective,
     SafeHtmlPipe,
-    CategoryComponent
+    CategorySlotDirective
   ]
 })
 export class HomeComponent implements OnInit, OnDestroy {
@@ -30,6 +32,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private notificationService = inject(NotificationService);
   boardService = inject(BoardService);
   categoryService = inject(CategoryService);
+  footerStatisticsComponent = overridableComponent(FOOTER_STATISTICS_OVERRIDABLE);
   board = this.boardService.board;
   categories = this.categoryService.homeCategories;
 

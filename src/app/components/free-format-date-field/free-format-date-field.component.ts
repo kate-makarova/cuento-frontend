@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
 
@@ -35,12 +35,15 @@ type Segment =
 })
 export class FreeFormatDateFieldComponent implements OnChanges {
   private apiService = inject(ApiService);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input() fieldName: string | undefined;
   @Input() fieldValue: any = null;
   @Input() showFieldName: boolean = true;
   @Input() name: string | undefined;
   @Input() characterIds: number[] = [];
+  /** Fixes the input to one calendar (free-format date setting) instead of the characters' faction calendars. */
+  @Input() templateId: number | null = null;
 
   dateTemplates: FreeFormatDateTemplate[] = [];
   selectedTemplate: FreeFormatDateTemplate | null = null;
@@ -48,7 +51,15 @@ export class FreeFormatDateFieldComponent implements OnChanges {
   values: Record<number, string | number | null> = {};
   isCustom = false;
 
+  get isFixedTemplate(): boolean {
+    return this.templateId !== null;
+  }
+
   ngOnChanges(changes: SimpleChanges) {
+    if (this.isFixedTemplate) {
+      if (changes['templateId'] || changes['fieldValue']) this.loadFixed(this.templateId!);
+      return;
+    }
     if (changes['fieldValue'] && this.fieldValue?.is_custom && !this.isCustom) {
       this.isCustom = true;
       this.loadCustom();
@@ -127,6 +138,16 @@ export class FreeFormatDateFieldComponent implements OnChanges {
     });
   }
 
+  private loadFixed(id: number) {
+    this.apiService.get<FreeFormatDateTemplate>(`calendar/${id}`).subscribe({
+      next: (template) => {
+        this.dateTemplates = [template];
+        this.populateFromValue(this.dateTemplates);
+      },
+      error: (err) => console.error('Failed to load calendar', err),
+    });
+  }
+
   private loadCustom() {
     this.apiService.post<FreeFormatDateTemplate[]>('factions/free-format-date', { character_ids: [0] }).subscribe({
       next: (data) => {
@@ -137,7 +158,9 @@ export class FreeFormatDateFieldComponent implements OnChanges {
     });
   }
 
+  /** Runs after every async calendar load; marks ancestors too, so an OnPush host re-renders this field. */
   private populateFromValue(factions: FreeFormatDateTemplate[]) {
+    this.cdr.markForCheck();
     const v = this.fieldValue;
     if (!v || typeof v !== 'object') {
       this.selectedTemplate = factions[0] ?? null;

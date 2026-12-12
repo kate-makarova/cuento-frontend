@@ -1,16 +1,14 @@
 import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { environment } from '../../../environments/environment';
+import { saveBlob } from '../../utils/save-blob';
 import { Locale } from '../../models/Locale';
+import { DEFAULT_LOCALE } from '../../runtime-locales/runtime-locales';
 
 type DownloadState = 'idle' | 'loading' | 'error';
 type ActionState = 'idle' | 'loading' | 'error' | 'success';
-type LocaleAction = 'install' | 'uninstall' | 'delete' | 'reinstall';
+type LocaleAction = 'install' | 'uninstall' | 'delete';
 
-const PROTECTED_LOCALES = ['en-CA'];
 
 @Component({
   selector: 'app-admin-locales',
@@ -22,8 +20,6 @@ const PROTECTED_LOCALES = ['en-CA'];
 })
 export class AdminLocalesComponent implements OnInit {
   private apiService = inject(ApiService);
-  private http = inject(HttpClient);
-  private authService = inject(AuthService);
 
   locales = signal<Locale[]>([]);
   downloadStates = signal<Record<string, DownloadState>>({});
@@ -111,18 +107,6 @@ export class AdminLocalesComponent implements OnInit {
     this.actionState.set('idle');
   }
 
-  confirmReinstall(locale: Locale) {
-    this.pendingLocale.set({ locale, action: 'reinstall' });
-    this.actionState.set('idle');
-  }
-
-  needsReinstall(locale: Locale): boolean {
-    return !!(locale.is_installed
-      && locale.file_size_fe != null
-      && locale.installed_file_size_fe != null
-      && locale.file_size_fe !== locale.installed_file_size_fe);
-  }
-
   cancelAction() {
     this.pendingLocale.set(null);
     this.actionState.set('idle');
@@ -133,19 +117,12 @@ export class AdminLocalesComponent implements OnInit {
     if (!pending) return;
 
     this.actionState.set('loading');
-    const apiAction = pending.action === 'reinstall' ? 'install' : pending.action;
-    const endpoint = `admin/locale/${pending.locale.id}/${apiAction}`;
+    const endpoint = `admin/locale/${pending.locale.id}/${pending.action}`;
 
     this.apiService.post<void>(endpoint, {}).subscribe({
       next: () => {
         if (pending.action === 'delete') {
           this.locales.update(list => list.filter(l => l.id !== pending.locale.id));
-        } else if (pending.action === 'reinstall') {
-          this.locales.update(list =>
-            list.map(l => l.id === pending.locale.id
-              ? { ...l, installed_file_size_fe: l.file_size_fe }
-              : l)
-          );
         } else {
           const installed = pending.action === 'install';
           this.locales.update(list =>
@@ -166,12 +143,7 @@ export class AdminLocalesComponent implements OnInit {
   }
 
   isProtected(locale: Locale): boolean {
-    return PROTECTED_LOCALES.includes(locale.code);
-  }
-
-  canReupload(locale: Locale): boolean {
-    const builtIn = ['en.ts', 'ru.ts', 'en.json', 'ru.json'];
-    return !builtIn.includes(locale.front_end_file_name) && !builtIn.includes(locale.back_end_file_name);
+    return locale.code === DEFAULT_LOCALE;
   }
 
   openReupload(locale: Locale) {
@@ -207,13 +179,8 @@ export class AdminLocalesComponent implements OnInit {
     if (backend) formData.append('backend_file', backend);
 
     this.reuploadState.set('loading');
-    this.apiService.postForm<{ file_size_fe?: number; file_size_be?: number }>(
-      `admin/locale/${target.id}/reupload`, formData
-    ).subscribe({
-      next: (result) => {
-        this.locales.update(list =>
-          list.map(l => l.id === target.id ? { ...l, ...result } : l)
-        );
+    this.apiService.postForm<void>(`admin/locale/${target.id}/reupload`, formData).subscribe({
+      next: () => {
         this.reuploadState.set('success');
         setTimeout(() => {
           this.reuploadTarget.set(null);
@@ -237,17 +204,9 @@ export class AdminLocalesComponent implements OnInit {
 
   private download(endpoint: string, filename: string, stateKey: string) {
     this.setDownloadState(stateKey, 'loading');
-    const token = this.authService.authToken();
-    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
-
-    this.http.get(`${environment.apiUrl}/${endpoint}`, { headers, responseType: 'blob' }).subscribe({
+    this.apiService.getBlob(endpoint).subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(url);
+        saveBlob(blob, filename);
         this.setDownloadState(stateKey, 'idle');
       },
       error: () => this.setDownloadState(stateKey, 'error'),

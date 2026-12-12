@@ -20,7 +20,9 @@
   <span title="Align right" i18n-title="@@postform.alignRight" (click)="insertTag('right')" [class.toolbar-active]="isFormatActive('right')"><i class="bi bi-text-right"></i></span>
   <span title="Link" i18n-title="@@postform.link" (click)="toggleArea('url')"><i class="bi bi-link-45deg"></i></span>
   <span title="Quote" i18n-title="@@postform.quote" (click)="insertTag('quote')" [class.toolbar-active]="isFormatActive('quote')"><i class="bi bi-quote"></i></span>
-  <span title="Code" i18n-title="@@postform.code" (click)="insertTag('code')" [class.toolbar-active]="isFormatActive('code')"><i class="bi bi-code-slash"></i></span>
+  @if (allows('code')) {
+    <span title="Code" i18n-title="@@postform.code" (click)="insertTag('code')" [class.toolbar-active]="isFormatActive('code')"><i class="bi bi-code-slash"></i></span>
+  }
   <span title="Color" i18n-title="@@postform.color" (click)="toggleArea('color')" [class.toolbar-active]="!!getActiveColor()">
     <i class="bi bi-palette"></i>
     @if (getActiveColor(); as color) {
@@ -28,23 +30,28 @@
     }
   </span>
   <span title="Smile" i18n-title="@@postform.smile" (click)="toggleArea('smile')"><i class="bi bi-emoji-smile"></i></span>
-  @if (showVideo) {
+  @if (showVideo && allows('video')) {
     <span title="Video" i18n-title="@@postform.video" (click)="toggleArea('video')"><i class="bi bi-camera-video"></i></span>
   }
-  @if (showAudio) {
+  @if (showAudio && allows('audio')) {
     <span title="Audio" i18n-title="@@postform.audio" (click)="toggleArea('audio')"><i class="bi bi-music-note"></i></span>
   }
   @if (showImageUpload) {
     <span title="Upload image" i18n-title="@@postform.uploadImage" (click)="toggleArea('image')"><i class="bi bi-image"></i></span>
   }
-  @if (showSpoiler) {
+  @if (showSpoiler && allows('spoiler')) {
     <span title="Spoiler" (click)="openSpoilerModal()" [class.toolbar-active]="isFormatActive('spoiler')"><i class="bi bi-eye-slash"></i></span>
+  }
+  @if (allows('tooltip')) {
+    <span title="Tooltip" i18n-title="@@postform.tooltip" (click)="toggleArea('tooltip')" [class.toolbar-active]="isFormatActive('tooltip')"><i class="bi bi-chat-square-text"></i></span>
   }
   <span title="Grid" i18n-title="@@postform.grid" (click)="toggleArea('grid')"><i class="bi bi-grid-3x3-gap"></i></span>
   <span title="Table" i18n-title="@@postform.table" (click)="toggleArea('table')"><i class="bi bi-table"></i></span>
   @if (isGm) {
     <span title="NPC block" i18n-title="@@postform.npcBlock" (click)="npcBlockClick.emit()" [class.toolbar-active]="npcBlockActive || isFormatActive('npc-block')"><i class="bi bi-person-fill"></i></span>
-    <span title="Hidden message" i18n-title="@@postform.hiddenMessage" (click)="hiddenMessageClick.emit()" [class.toolbar-active]="hidePanelActive || isFormatActive('hide')"><i class="bi bi-lock"></i></span>
+    @if (allows('hide')) {
+      <span title="Hidden message" i18n-title="@@postform.hiddenMessage" (click)="hiddenMessageClick.emit()" [class.toolbar-active]="hidePanelActive || isFormatActive('hide')"><i class="bi bi-lock"></i></span>
+    }
   }
   @if (showProofread) {
     <span title="Proofread" i18n-title="@@postform.proofread" (click)="proofread()" [class.toolbar-active]="proofreadLoading()">
@@ -125,6 +132,23 @@
       <button type="button" (mousedown)="$event.preventDefault()" (click)="insertUrl(urlInput.value, hasUrlSelection ? '' : urlText.value)" i18n="@@postform.urlInsert">Insert</button>
     </div>
   }
+  @if (activeArea === 'tooltip') {
+    <div class="container" id="tooltip-area">
+      <input #tooltipTextInput type="text" [hidden]="editingTooltip()" [value]="tooltipText()" placeholder="Visible text" i18n-placeholder="@@postform.tooltipText" (mousedown)="$event.stopPropagation()" />
+      <textarea #tooltipDescriptionInput rows="3" [value]="tooltipDescription()" placeholder="Tooltip text" i18n-placeholder="@@postform.tooltipDescription" (mousedown)="$event.stopPropagation()"></textarea>
+      <div class="tooltip-area-footer">
+        <span class="tooltip-area-hint" i18n="@@postform.tooltipHint">[b], [i] and [u] work in the tooltip text.</span>
+        @if (editingTooltip()) {
+          <span class="tooltip-area-actions">
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="removeTooltip()" i18n="@@postform.tooltipRemove">Remove tooltip</button>
+            <button type="button" (mousedown)="$event.preventDefault()" (click)="saveTooltip(tooltipDescriptionInput.value)" i18n="@@postform.tooltipSave">Save</button>
+          </span>
+        } @else {
+          <button type="button" (mousedown)="$event.preventDefault()" (click)="insertTooltip(tooltipTextInput.value, tooltipDescriptionInput.value)" i18n="@@postform.tooltipInsert">Insert</button>
+        }
+      </div>
+    </div>
+  }
   @if (activeArea === 'video') {
     <div class="container" id="video-area">
       <input #videoInput type="text" placeholder="https://" (mousedown)="$event.stopPropagation()" (keydown.enter)="insertVideo(videoInput.value)" />
@@ -133,15 +157,7 @@
   }
   @if (activeArea === 'audio') {
     <div class="container" id="audio-area">
-      <select [(ngModel)]="audioSource" (mousedown)="$event.stopPropagation()">
-        <option value="" i18n="@@postform.audioSourceDirect">Direct audio file</option>
-        <option value="soundcloud">SoundCloud</option>
-        <option value="spotify">Spotify</option>
-        <option value="archive">Archive.org</option>
-        <option value="bandcamp">Bandcamp</option>
-      </select>
-      <input #audioInput type="text" placeholder="https://" (mousedown)="$event.stopPropagation()" (keydown.enter)="insertAudio(audioInput.value)" />
-      <button type="button" (mousedown)="$event.preventDefault()" (click)="insertAudio(audioInput.value)" i18n="@@postform.audioInsert">Insert</button>
+      <app-audio-source-picker (picked)="insertAudio($event)" />
     </div>
   }
   @if (activeArea === 'color') {
@@ -173,6 +189,27 @@
               />
             }
           </div>
+        </div>
+      }
+      @if (canUploadSmiles()) {
+        <div class="smile-category uploaded-smiles">
+          <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
+          <div class="smile-list">
+            @for (smile of uploadedSmiles(); track smile.id) {
+              <span class="uploaded-smile">
+                <img [src]="smile.url" class="smile-icon" (click)="insertSmile(smile.url)" alt="" />
+                <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
+              </span>
+            }
+            @if (smileUploading()) {
+              <span class="uploaded-smile-loading" title="Uploading smile…" i18n-title="@@postform.smileUploading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
+            }
+            <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
+            <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
+          </div>
+          @if (smileError()) {
+            <div class="uploaded-smile-error">{{ smileError() }}</div>
+          }
         </div>
       }
     </div>

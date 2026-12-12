@@ -61,6 +61,13 @@
           <input [id]="'parent-' + faction.id" type="number" [(ngModel)]="faction.parent_id" [name]="'parent-' + faction.id" />
         </div>
 
+        @if (isTopLevel(faction)) {
+          <div class="field-row">
+            <label [for]="'list-order-' + faction.id" i18n="@@faction.character_list_order">Character list order</label>
+            <input [id]="'list-order-' + faction.id" type="number" [(ngModel)]="faction.character_list_order" [name]="'list-order-' + faction.id" />
+          </div>
+        }
+
         <div class="field-row field-row--checkbox">
           <input [id]="'show-' + faction.id" type="checkbox" [(ngModel)]="faction.show_on_profile" [name]="'show-' + faction.id" />
           <label [for]="'show-' + faction.id" i18n="@@faction.show_on_profile">Show on profile</label>

@@ -140,6 +140,8 @@ export class SettingsComponent implements OnInit {
     direct_message: $localize`:@@settings.notif.typeName.direct_message:Direct messages`,
     reaction: $localize`:@@settings.notif.typeName.reaction:Reactions`,
     ai_message: $localize`:@@settings.notif.typeName.ai_message:AI messages`,
+    playlist_proposal: $localize`:@@settings.notif.typeName.playlist_proposal:Proposed playlists`,
+    playlist_added: $localize`:@@settings.notif.typeName.playlist_added:Scene playlists`,
   };
   oldPassword = '';
   newPassword = '';

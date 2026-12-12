@@ -7,9 +7,12 @@ import { AuthService } from '../../services/auth.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiService } from '../../services/api.service';
 import { NotificationsComponent } from '../notifications/notifications.component';
-import { NavlinksComponent } from '../navlinks/navlinks.component';
+import { NavlinksSlotDirective } from '../navlinks/navlinks-slot.directive';
 import { UlinksComponent } from '../ulinks/ulinks.component';
 import { RouterLinksDirective } from '../../directives/router-links.directive';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
+
+export const HEADER_IMPORTS = [NavlinksSlotDirective, UlinksComponent, NotificationsComponent, RouterLinksDirective];
 
 interface WidgetField {
   field_name: string;
@@ -34,7 +37,7 @@ interface WidgetData {
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [NavlinksComponent, UlinksComponent, NotificationsComponent, RouterLinksDirective],
+  imports: HEADER_IMPORTS,
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './header.component.html',
 })
@@ -241,3 +244,6 @@ export class HeaderComponent implements OnInit, OnDestroy {
     }
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const HEADER_OVERRIDABLE: OverridableComponent = { key: 'header', base: HeaderComponent, imports: HEADER_IMPORTS };

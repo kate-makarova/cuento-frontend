@@ -1,0 +1,37 @@
+@if (player.queue(); as q) {
+  <div class="cuento-player" role="region" i18n-aria-label="@@player.region" aria-label="Audio player">
+    <div class="cuento-player-info">
+      <span class="cuento-player-title">{{ title() }}</span>
+      <a class="cuento-player-playlist" [routerLink]="['/playlist', q.playlistId]">{{ q.playlistName }}</a>
+    </div>
+    <div class="cuento-player-controls">
+      <button type="button" class="button cuento-player-previous" (click)="player.previous()"
+              i18n-aria-label="@@player.previous" aria-label="Previous track" i18n-title="@@player.previous" title="Previous track">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+      </button>
+      <button type="button" class="button cuento-player-toggle" (click)="player.toggle()" [attr.aria-label]="toggleLabel()" [title]="toggleLabel()">
+        @if (player.playing()) {
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        } @else {
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5v14l12-7z"/></svg>
+        }
+      </button>
+      <button type="button" class="button cuento-player-next" (click)="player.next()" [disabled]="!player.hasNext()"
+              i18n-aria-label="@@player.next" aria-label="Next track" i18n-title="@@player.next" title="Next track">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+      </button>
+    </div>
+    <div class="cuento-player-progress">
+      <span class="cuento-player-time">{{ elapsed() }}</span>
+      <input #bar type="range" class="cuento-player-seek" min="0" step="1" [max]="player.duration()" [value]="player.position()"
+             [disabled]="!canSeek()" (change)="player.seek(bar.valueAsNumber)"
+             i18n-aria-label="@@player.seek" aria-label="Position in the track">
+      <span class="cuento-player-time">{{ total() }}</span>
+    </div>
+    <button type="button" class="cuento-player-close" (click)="player.close()"
+            i18n-aria-label="@@player.close" aria-label="Close player" i18n-title="@@player.close" title="Close player">×</button>
+  </div>
+}
+<audio #audio preload="none" (play)="onAudioPlay()" (pause)="onAudioPause()" (ended)="onAudioEnded()"
+       (timeupdate)="onAudioTime()" (durationchange)="onAudioDuration()"></audio>
+<div #soundcloud class="cuento-player-soundcloud" aria-hidden="true"></div>

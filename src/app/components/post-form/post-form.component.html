@@ -4,6 +4,7 @@
       <div class="fs-box hashelp">
 
         <app-bb-toolbar
+          #bbToolbar
           [editor]="editorMode() === 'wysiwyg' ? (wysiwygEditor ?? null) : null"
           [textarea]="editorMode() === 'bbcode' ? textareaEl : null"
           [isGm]="isGm"
@@ -19,7 +20,8 @@
             <app-wysiwyg-doc-editor
               #wysiwygEditor
               [hidden]="editorMode() !== 'wysiwyg'"
-              (blur)="closeMention()">
+              (blur)="closeMention()"
+              (tooltipClick)="bbToolbar.editTooltip($event)">
             </app-wysiwyg-doc-editor>
             <textarea
               #messageField

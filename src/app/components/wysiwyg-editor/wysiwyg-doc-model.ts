@@ -7,7 +7,10 @@ export type Mark =
   | { type: 'color'; value: string }
   | { type: 'font';  value: string }
   | { type: 'size';  value: number }
-  | { type: 'link';  href: string };
+  | { type: 'link';  href: string }
+  // [tooltip]: the marked text is the [content]; description is the raw [description] BB code
+  // (b/i/u and line breaks). Consecutive nodes with the same tooltip serialize as one [tooltip].
+  | { type: 'tooltip'; description: string };
 
 export type TextNode = { type: 'text'; text: string; marks: Mark[] };
 export type ImgNode  = { type: 'img';  src: string };

@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, Component, computed, ElementRef, inject, Input, OnDestroy, signal, ViewChild,
+  AfterViewInit, Component, computed, ElementRef, EventEmitter, inject, Input, OnDestroy, Output, signal, ViewChild,
   ChangeDetectionStrategy
 } from '@angular/core';
 import { BoardService } from '../../services/board.service';
@@ -24,6 +24,8 @@ import {
   inlineLen,
   wrapRangeAsQuote,
   wrapRangeAsCode,
+  tooltipRunAt,
+  textInRange,
 } from './wysiwyg-doc-ops';
 
 const ORIGIN: DocRange = { anchor: { path: [0], offset: 0 }, focus: { path: [0], offset: 0 } };
@@ -63,6 +65,7 @@ const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator
       (dragover)="onDragOver($event)"
       (drop)="onDrop($event)"
       (input)="onEditorInput($event)"
+      (click)="onClick($event)"
     ></div>
   `,
 })
@@ -79,6 +82,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
   readonly activeColor = signal<string | null>(null);
   readonly activeFontSize = signal<number | null>(null);
   readonly activeFontFamily = signal<string | null>(null);
+  /** A tooltip was clicked: emits its tooltip text (BB code) for editing with updateTooltip/removeTooltip. */
+  @Output() tooltipClick = new EventEmitter<string>();
+  // Where the tooltip last clicked was, and its tooltip text then.
+  private clickedTooltip: { point: DocPoint; description: string } | null = null;
 
   setActiveColor(color: string | null) { this.activeColor.set(color); }
   setActiveFontSize(size: number | null) { this.activeFontSize.set(size); }
@@ -155,11 +162,6 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     const state = this.preCompositionState;
     if (!state) return;
 
-    const paraEl = this.editorEl.nativeElement
-      .querySelector(`[data-doc-path="${state.path.join(',')}"]`) as HTMLElement | null;
-
-    const domText = paraEl?.textContent ?? '';
-
     if (!event.data) {
       // Composition cancelled — restore model/cursor; re-render so the DOM
       // matches (browser may have left partial composition text behind).
@@ -173,32 +175,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    // Diff the actual DOM text against the original pre-composition snapshot.
-    // The snapshot is intentionally NOT advanced after each cycle — keeping the
-    // original blockText as the baseline lets the GBoard append-bug heuristic
-    // below see the full composition range, and keeps re-cycles idempotent.
-    let change = WysiwygDocEditorComponent.diffText(state.blockText, domText);
-
-    if (!change) {
+    const result = this.composedDoc(state, event.data);
+    if (!result) {
       // DOM is unchanged — GBoard re-cycle with no new content. Keep state.
       return;
-    }
-
-    // GBoard append-without-replace bug: on autocorrect GBoard sometimes appends
-    // the corrected word after the old one rather than replacing it, yielding
-    // e.g. "htethe" in the DOM instead of "the". We detect this when:
-    //   • the diff is a pure insertion (nothing deleted from the pre-comp text)
-    //   • the inserted text is longer than event.data
-    //   • the inserted text ends with event.data
-    // In that case the prefix is the stale old-composition word; we discard it
-    // and treat only event.data as the intended composition result.
-    if (
-      change.deleteFrom === change.deleteTo &&
-      event.data.length > 0 &&
-      change.insert.length > event.data.length &&
-      change.insert.endsWith(event.data)
-    ) {
-      change = { deleteFrom: change.deleteFrom, deleteTo: change.deleteTo, insert: event.data };
     }
 
     if (!state.historyPushed) {
@@ -206,12 +186,52 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       state.historyPushed = true;
     }
 
-    // Always apply from the pre-composition snapshot (state.doc / state.blockText),
-    // not from this.doc. This is what keeps every cycle idempotent regardless of
-    // how many times GBoard re-cycles through the same composed word.
+    this.doc = result.doc;
+    this.cursor = { anchor: result.cursor, focus: result.cursor };
+
+    // Full re-render (mirrors ProseMirror's endComposition → updateState).
+    // This destroys GBoard's composition span so autocorrect is subsequently
+    // delivered as insertReplacementText rather than a raw DOM mutation.
+    // onReplacementText maps getTargetRanges() before it re-renders, so this
+    // re-render doesn't break autocorrect handling.
+    this.render();
+    applyDocRange(this.cursor, this.editorEl.nativeElement);
+    this.updateActiveState();
+    this.onInput();
+    // state.historyPushed is mutated above; no other state update needed.
+  }
+
+  // Applies what the IME put into the paragraph DOM since compositionstart onto the
+  // snapshot doc. Always starting from the snapshot (not this.doc) keeps every GBoard
+  // re-cycle of the same word idempotent. Returns null when the DOM still matches the
+  // snapshot. committed is compositionend's event.data, for the append-bug heuristic.
+  private composedDoc(
+    state: NonNullable<WysiwygDocEditorComponent['preCompositionState']>,
+    committed: string | null,
+  ): OpResult | null {
+    const paraEl = this.editorEl.nativeElement
+      .querySelector(`[data-doc-path="${state.path.join(',')}"]`) as HTMLElement | null;
+    let change = WysiwygDocEditorComponent.diffText(state.blockText, paraEl?.textContent ?? '');
+    if (!change) return null;
+
+    // GBoard append-without-replace bug: on autocorrect GBoard sometimes appends
+    // the corrected word after the old one rather than replacing it, yielding
+    // e.g. "htethe" in the DOM instead of "the". We detect this when:
+    //   • the diff is a pure insertion (nothing deleted from the pre-comp text)
+    //   • the inserted text is longer than the committed text
+    //   • the inserted text ends with the committed text
+    // In that case the prefix is the stale old-composition word; we discard it.
+    if (
+      committed &&
+      change.deleteFrom === change.deleteTo &&
+      change.insert.length > committed.length &&
+      change.insert.endsWith(committed)
+    ) {
+      change = { deleteFrom: change.deleteFrom, deleteTo: change.deleteTo, insert: committed };
+    }
+
     let base = state.doc;
     let pt: DocPoint = { path: state.path, offset: change.deleteFrom };
-
     if (change.deleteFrom < change.deleteTo) {
       const del = modelDeleteRange(base, {
         anchor: { path: state.path, offset: change.deleteFrom },
@@ -223,24 +243,82 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
 
     const marks = this.pendingMarks ?? getMarksAtPoint(base, pt);
     this.pendingMarks = null;
+    return change.insert ? modelInsertText(base, pt, change.insert, marks) : { doc: base, cursor: pt };
+  }
 
-    const result = change.insert
-      ? modelInsertText(base, pt, change.insert, marks)
-      : { doc: base, cursor: pt };
+  // ─── Autocorrect / suggestion replacement ────────────────────────────────────
 
+  // A tapped keyboard suggestion replaces a word. Keyboards differ in what they send:
+  // a target range, an empty one, or none; inside a composition that may or may not
+  // have changed the DOM yet (tapping back into a finished word starts one that hasn't).
+  // So: bring the model up to the DOM, then replace the target range or, failing that,
+  // the word at the cursor. If neither can be found, the browser applies it.
+  private onReplacementText(event: InputEvent): void {
+    const text = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
+    // Map the target range before anything re-renders: a re-render detaches its nodes.
+    const target = this.targetRange(event);
+
+    const state = this.preCompositionState;
+    let doc = this.doc;
+    let cursor = this.cursor.anchor;
+    if (state) {
+      const composed = this.composedDoc(state, null);
+      doc = composed?.doc ?? state.doc;
+      cursor = composed?.cursor ?? state.cursor.anchor;
+    }
+
+    const range = target ?? this.wordRangeAt(cursor);
+    if (!text || !range) return;
+    event.preventDefault();
+    this.preCompositionState = null;
+
+    this.pendingMarks = null;
+    const result = this.replaceRange(doc, range, text);
+
+    if (!state?.historyPushed) this.pushHistory('other');
     this.doc = result.doc;
     this.cursor = { anchor: result.cursor, focus: result.cursor };
-
-    // Full re-render (mirrors ProseMirror's endComposition → updateState).
-    // This destroys GBoard's composition span so autocorrect is subsequently
-    // delivered as insertReplacementText rather than a raw DOM mutation.
-    // We no longer rely on getTargetRanges() node references, so the re-render
-    // doesn't break autocorrect handling.
     this.render();
     applyDocRange(this.cursor, this.editorEl.nativeElement);
+    if (IS_ANDROID) this.resetAndroidIME();
     this.updateActiveState();
     this.onInput();
-    // state.historyPushed is mutated above; no other state update needed.
+  }
+
+  // The browser's target range as doc points, or null when it is missing or empty.
+  private targetRange(event: InputEvent): DocRange | null {
+    const tr = event.getTargetRanges?.()[0];
+    if (!tr || tr.collapsed) return null;
+    const editor = this.editorEl.nativeElement;
+    const anchor = domPositionToDocPoint(tr.startContainer, tr.startOffset, editor);
+    const focus  = domPositionToDocPoint(tr.endContainer, tr.endOffset, editor);
+    return anchor && focus ? { anchor, focus } : null;
+  }
+
+  // The word at point in its paragraph, read from the DOM (which matches the doc text
+  // once a composition is applied). With the cursor after spaces, the word before
+  // them: keyboards offer corrections for the word just finished.
+  private wordRangeAt(point: DocPoint): DocRange | null {
+    const paraEl = this.editorEl.nativeElement
+      .querySelector(`[data-doc-path="${point.path.join(',')}"]`) as HTMLElement | null;
+    const span = WysiwygDocEditorComponent.wordAround(paraEl?.textContent ?? '', point.offset);
+    if (!span) return null;
+    return {
+      anchor: { path: point.path, offset: span[0] },
+      focus:  { path: point.path, offset: span[1] },
+    };
+  }
+
+  private static wordAround(text: string, offset: number): [number, number] | null {
+    const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}\p{M}'’]/u.test(c);
+    let end = Math.min(offset, text.length);
+    if (!isWord(text[end]) && !isWord(text[end - 1])) {
+      while (end > 0 && /\s/.test(text[end - 1])) end--;
+    }
+    let start = end;
+    while (start > 0 && isWord(text[start - 1])) start--;
+    while (end < text.length && isWord(text[end])) end++;
+    return start < end ? [start, end] : null;
   }
 
   // Finds the minimal edit that transforms pre into post.
@@ -322,72 +400,9 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
 
     // insertReplacementText (Android autocorrect) must be intercepted before the
     // isComposing guard. GBoard fires it with isComposing=true; falling through
-    // to the guard would cause us to skip it, letting the browser apply a raw DOM
-    // mutation (the "append-without-replace" we were seeing) instead.
+    // to the guard would let the browser apply a raw DOM mutation the model never sees.
     if (event.inputType === 'insertReplacementText') {
-      event.preventDefault();
-      const text = event.data ?? (event as InputEvent & { dataTransfer?: DataTransfer }).dataTransfer?.getData('text/plain') ?? '';
-      const state = this.preCompositionState;
-      this.preCompositionState = null;
-
-      if (text) {
-        if (state) {
-          // Diff the current DOM text against the pre-composition snapshot — the same
-          // strategy used in onCompositionEnd. This is reliable regardless of whether
-          // compositionEnd already ran and re-rendered (in which case paraEl shows the
-          // composed word) or insertReplacementText fires first while isComposing=true
-          // (in which case paraEl shows the raw GBoard composition text). Either way,
-          // we get the right "what GBoard composed" range from state.blockText.
-          // Using this.cursor for the composition range is unreliable because GBoard
-          // composition keystrokes never trigger selectionchange, so this.cursor stays
-          // at the pre-composition anchor throughout.
-          const paraEl = this.editorEl.nativeElement
-            .querySelector(`[data-doc-path="${state.path.join(',')}"]`) as HTMLElement | null;
-          const domText = paraEl?.textContent ?? '';
-          const composed = WysiwygDocEditorComponent.diffText(state.blockText, domText);
-
-          let base = state.doc;
-          let pt: DocPoint = { path: state.path, offset: composed?.deleteFrom ?? state.cursor.anchor.offset };
-
-          if (composed && composed.deleteFrom < composed.deleteTo) {
-            const del = modelDeleteRange(base, {
-              anchor: { path: state.path, offset: composed.deleteFrom },
-              focus:  { path: state.path, offset: composed.deleteTo },
-            });
-            base = del.doc;
-            pt = del.cursor;
-          }
-          // Don't re-insert composed.insert — replace the composed region with text.
-
-          if (!state.historyPushed) this.pushHistory('other');
-          const marks = this.pendingMarks ?? getMarksAtPoint(base, pt);
-          this.pendingMarks = null;
-          const result = modelInsertText(base, pt, text, marks);
-          this.doc = result.doc;
-          this.cursor = { anchor: result.cursor, focus: result.cursor };
-          this.render();
-          applyDocRange(this.cursor, this.editorEl.nativeElement);
-          if (IS_ANDROID) this.resetAndroidIME();
-          this.updateActiveState();
-          this.onInput();
-          return;
-        }
-
-        // Fallback for non-composition autocorrect: use getTargetRanges().
-        const targetRanges = (event as InputEvent & { getTargetRanges?(): StaticRange[] }).getTargetRanges?.();
-        if (targetRanges?.length) {
-          const tr = targetRanges[0];
-          const anchor = domPositionToDocPoint(tr.startContainer, tr.startOffset, this.editorEl.nativeElement);
-          const focus  = domPositionToDocPoint(tr.endContainer,   tr.endOffset,   this.editorEl.nativeElement);
-          if (anchor && focus) {
-            const del = modelDeleteRange(this.doc, { anchor, focus });
-            const marks = getMarksAtPoint(del.doc, del.cursor);
-            this.commitOp(modelInsertText(del.doc, del.cursor, text, marks), 'other', true);
-            this.pendingMarks = null;
-            this.onInput();
-          }
-        }
-      }
+      this.onReplacementText(event);
       return;
     }
 
@@ -397,6 +412,9 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     event.preventDefault();
     // Any non-composition input ends the composition tracking window.
     this.preCompositionState = null;
+    // selectionchange arrives after beforeinput, so this.cursor can lag behind a
+    // selection the browser just made (iOS selects the word under a tapped suggestion).
+    this.onSelectionChange();
 
     const range = this.cursor;
     const cursor = range.anchor;
@@ -408,9 +426,12 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       case 'insertText': {
         const text = event.data ?? '';
         if (!text) return;
-        const result = isCollapsed(range)
+        // iOS Safari sends a tapped suggestion as insertText whose target range is the
+        // word it replaces; the cursor is still after that word.
+        const at = this.targetRange(event) ?? range;
+        const result = isCollapsed(at)
           ? modelInsertText(this.doc, cursor, text, this.pendingMarks ?? getMarksAtPoint(this.doc, cursor))
-          : this.deleteAndInsert(range, text);
+          : this.replaceRange(this.doc, at, text);
         this.pendingMarks = null;
         this.commitOp(result, 'insert');
         this.onInput();
@@ -436,18 +457,10 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
         // the full composed word (non-collapsed), then insertText with the correction.
         // this.cursor lags behind (selectionchange hasn't fired yet), so we must
         // read targetRanges to get the actual range the browser intends to delete.
-        const targetRanges = (event as InputEvent & { getTargetRanges?(): StaticRange[] }).getTargetRanges?.();
-        let handledViaTargetRanges = false;
-        if (targetRanges?.length) {
-          const tr = targetRanges[0];
-          const anchor = domPositionToDocPoint(tr.startContainer, tr.startOffset, this.editorEl.nativeElement);
-          const focus  = domPositionToDocPoint(tr.endContainer,   tr.endOffset,   this.editorEl.nativeElement);
-          if (anchor && focus) {
-            this.commitOp(modelDeleteRange(this.doc, { anchor, focus }), 'delete', true);
-            handledViaTargetRanges = true;
-          }
-        }
-        if (!handledViaTargetRanges) {
+        const target = this.targetRange(event);
+        if (target) {
+          this.commitOp(modelDeleteRange(this.doc, target), 'delete', true);
+        } else {
           if (!isCollapsed(range)) {
             this.commitOp(modelDeleteRange(this.doc, range), 'other', true);
           } else if (cursor.offset > 0) {
@@ -486,13 +499,8 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       case 'deleteSoftLineForward':
       case 'deleteHardLineBackward':
       case 'deleteHardLineForward': {
-        const targetRanges = (event as InputEvent & { getTargetRanges?(): StaticRange[] }).getTargetRanges?.();
-        if (targetRanges && targetRanges.length > 0) {
-          const tr = targetRanges[0];
-          const anchor = domPositionToDocPoint(tr.startContainer, tr.startOffset, this.editorEl.nativeElement);
-          const focus  = domPositionToDocPoint(tr.endContainer,   tr.endOffset,   this.editorEl.nativeElement);
-          if (anchor && focus) this.commitOp(modelDeleteRange(this.doc, { anchor, focus }), 'other', true);
-        }
+        const target = this.targetRange(event);
+        if (target) this.commitOp(modelDeleteRange(this.doc, target), 'other', true);
         this.pendingMarks = null;
         this.onInput();
         break;
@@ -517,9 +525,11 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.onInput();
   }
 
-  private deleteAndInsert(range: DocRange, text: string): OpResult {
-    const del = modelDeleteRange(this.doc, range);
-    const marks = this.pendingMarks ?? getMarksAtPoint(del.doc, del.cursor);
+  // Replaces range with text in the formatting of the range's first character.
+  private replaceRange(doc: DocModel, range: DocRange, text: string): OpResult {
+    const marks = this.pendingMarks
+      ?? getMarksAtPoint(doc, { path: range.anchor.path, offset: range.anchor.offset + 1 });
+    const del = modelDeleteRange(doc, range);
     return modelInsertText(del.doc, del.cursor, text, marks);
   }
 
@@ -659,6 +669,7 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
       if (m.type === 'italic')    active.add('i');
       if (m.type === 'underline') active.add('u');
       if (m.type === 'strike')    active.add('s');
+      if (m.type === 'tooltip')   active.add('tooltip');
     }
 
     const block = this.doc.children[this.cursor.anchor.path[0]];
@@ -694,16 +705,16 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.undoStack = [];
     this.redoStack = [];
     this.lastOpGroup = 'other';
+    // Drop any IME composition snapshot: a compositionend arriving after the
+    // content was replaced (e.g. GBoard committing on send) would otherwise
+    // rebuild the doc from the old snapshot.
+    this.preCompositionState = null;
+    this.pendingMarks = null;
     this.render();
   }
 
   clear(): void {
-    this.doc = parseBbCode('');
-    this.cursor = { ...ORIGIN };
-    this.undoStack = [];
-    this.redoStack = [];
-    this.lastOpGroup = 'other';
-    this.render();
+    this.setValue('');
   }
 
   focus(): void {
@@ -1036,6 +1047,62 @@ export class WysiwygDocEditorComponent implements AfterViewInit, OnDestroy {
     this.editorEl.nativeElement.focus();
     applyDocRange(this.cursor, this.editorEl.nativeElement);
     this.updateActiveState();
+  }
+
+  onClick(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || !event.target.closest('.wysiwyg-tooltip')) return;
+    const point = readDocRange(this.editorEl.nativeElement)?.anchor ?? this.cursor.anchor;
+    const run = tooltipRunAt(this.doc, point);
+    if (!run) return;
+    this.clickedTooltip = { point, description: run.description };
+    this.tooltipClick.emit(run.description);
+  }
+
+  // The current run of the tooltip last clicked; null if the text was edited away since.
+  private clickedTooltipRange(): DocRange | null {
+    const clicked = this.clickedTooltip;
+    const run = clicked && tooltipRunAt(this.doc, clicked.point);
+    return run?.description === clicked?.description ? run!.range : null;
+  }
+
+  /** Gives the tooltip last clicked a new tooltip text. */
+  updateTooltip(description: string): void {
+    const range = this.clickedTooltipRange();
+    if (!range) return;
+    this.clickedTooltip = { point: range.anchor, description };
+    const cleared = removeMark(this.doc, range, 'tooltip').doc;
+    this.commitOp(applyMark(cleared, range, { type: 'tooltip', description }), 'other', true);
+    this.onInput();
+  }
+
+  /** Removes the tooltip last clicked, keeping its text. */
+  removeTooltip(): void {
+    const range = this.clickedTooltipRange();
+    if (!range) return;
+    this.clickedTooltip = null;
+    this.commitOp(removeMark(this.doc, range, 'tooltip'), 'other', true);
+    this.onInput();
+  }
+
+  /**
+   * Turns the selection into a tooltip. When `text` is the selected text, the selection keeps its
+   * formatting; otherwise it is replaced by `text`.
+   */
+  insertTooltip(text: string, description: string): void {
+    this.editorEl.nativeElement.focus();
+    const range  = this.cursor;
+    const mark: Mark = { type: 'tooltip', description };
+    if (!isCollapsed(range) && textInRange(this.doc, range) === text) {
+      const cleared = removeMark(this.doc, range, 'tooltip').doc;
+      this.commitOp(applyMark(cleared, range, mark), 'other', true);
+      this.onInput();
+      return;
+    }
+    const base   = isCollapsed(range) ? this.doc : modelDeleteRange(this.doc, range).doc;
+    const cursor = isCollapsed(range) ? range.anchor : modelDeleteRange(this.doc, range).cursor;
+    this.commitOp(modelInsertText(base, cursor, text, [mark]));
+    this.pendingMarks = null;
+    this.onInput();
   }
 
   insertTextAtCursor(text: string): void {

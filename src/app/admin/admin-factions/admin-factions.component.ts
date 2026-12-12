@@ -75,6 +75,7 @@ export class AdminFactionsComponent implements OnInit {
       faction_status: 0,
       show_on_profile: false,
       free_format_date_id: null,
+      character_list_order: null,
       characters: []
     };
     this.factions.update(list => {
@@ -87,6 +88,10 @@ export class AdminFactionsComponent implements OnInit {
 
   isNew(faction: Faction): boolean {
     return faction.id < 0;
+  }
+
+  isTopLevel(faction: Faction): boolean {
+    return !faction.parent_id;
   }
 
   save(faction: Faction) {

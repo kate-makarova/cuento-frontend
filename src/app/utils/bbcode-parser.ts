@@ -32,6 +32,7 @@ interface Token {
   tag?: string;
   value?: string;    // [tag=VALUE]
   rawAttrs?: string; // everything after tag name inside brackets
+  raw?: string;      // the opening tag exactly as written
 }
 
 // Tag regex: [/tagname rest] or [tagname rest]
@@ -78,7 +79,7 @@ function tokenize(input: string): Token[] {
           }
         }
       }
-      tokens.push({ type: 'open', tag, value, rawAttrs });
+      tokens.push({ type: 'open', tag, value, rawAttrs, raw: m[0] });
     }
 
     last = m.index + m[0].length;
@@ -96,6 +97,24 @@ interface StackFrame {
   value: string;
   rawAttrs: string;
   parts: string[]; // collected inner HTML pieces
+  tooltip?: { content?: string; description?: string }; // rendered parts of a [tooltip]
+  literal?: string; // escaped source of a tag shown as text (non-b/i/u tags inside a tooltip description)
+}
+
+// Tags allowed inside a tooltip [description]; anything else there is shown as literal text.
+const TOOLTIP_DESCRIPTION_TAGS = new Set(['b', 'i', 'u']);
+
+// Line breaks right after the opening / before the closing part tag are dropped (matches backend).
+function trimBreaks(html: string): string {
+  return html.replace(/^(?:<br>)+|(?:<br>)+$/g, '');
+}
+
+// [tooltip][content]…[/content][description]…[/description][/tooltip]; matches backend compileTooltip.
+function renderTooltip(parts: { content?: string; description?: string }): string {
+  if (parts.content === undefined) return '';
+  const hasDescription = parts.description !== undefined && parts.description.replace(/<[^>]*>/g, '').trim() !== '';
+  if (!hasDescription) return parts.content;
+  return `<tooltip-box>${parts.content}<tooltip-text hidden="">${parts.description}</tooltip-text></tooltip-box>`;
 }
 
 function renderTokens(tokens: Token[]): string {
@@ -107,6 +126,25 @@ function renderTokens(tokens: Token[]): string {
   const emit = (s: string) => current().parts.push(s);
 
   const insideCode = () => stack.some(f => f.tag === 'code');
+  const insideDescription = () => stack.some(f => f.tag === 'description');
+  const isTooltipPart = (tag: string) => tag === 'content' || tag === 'description';
+
+  // Closes a popped frame: tooltip parts go to their [tooltip], everything else is emitted.
+  const finishFrame = (frame: StackFrame) => {
+    const inner = frame.parts.join('');
+    if (frame.literal !== undefined) {
+      emit(frame.literal + inner + escapeHtml(`[/${frame.tag}]`));
+    } else if (isTooltipPart(frame.tag)) {
+      const parts = current().tooltip!;
+      if (parts[frame.tag as 'content' | 'description'] === undefined) {
+        parts[frame.tag as 'content' | 'description'] = trimBreaks(inner);
+      }
+    } else if (frame.tag === 'tooltip') {
+      emit(renderTooltip(frame.tooltip!));
+    } else {
+      emit(closeTag(frame.tag, frame.value, frame.rawAttrs, inner));
+    }
+  };
   const insideList = () => {
     for (let i = stack.length - 1; i >= 0; i--) {
       const t = stack[i].tag;
@@ -125,6 +163,11 @@ function renderTokens(tokens: Token[]): string {
       const tag = tok.tag!;
       const value = tok.value!;
       const rawAttrs = tok.rawAttrs!;
+
+      if (insideDescription() && !TOOLTIP_DESCRIPTION_TAGS.has(tag)) {
+        stack.push({ tag, value, rawAttrs, parts: [], literal: escapeHtml(tok.raw!) });
+        continue;
+      }
 
       switch (tag) {
         case 'b':
@@ -156,6 +199,17 @@ function renderTokens(tokens: Token[]): string {
         case 'grid':
         case 'grid-item':
           stack.push({ tag, value, rawAttrs, parts: [] });
+          break;
+        case 'tooltip':
+          stack.push({ tag, value, rawAttrs, parts: [], tooltip: {} });
+          break;
+        case 'content':
+        case 'description':
+          if (current().tag === 'tooltip') {
+            stack.push({ tag, value, rawAttrs, parts: [] });
+          } else {
+            emit(escapeHtml(tok.raw!));
+          }
           break;
         case 'img': {
           // Self-closing: [img]url[/img] or [img=url]
@@ -199,23 +253,24 @@ function renderTokens(tokens: Token[]): string {
       // Close all frames above the match (unclosed inner tags)
       while (stack.length - 1 > matchIdx) {
         const orphan = stack.pop()!;
+        if (isTooltipPart(orphan.tag) && orphan.literal === undefined) {
+          // An unclosed [content]/[description] ends with its [tooltip] (as on the backend)
+          finishFrame(orphan);
+          continue;
+        }
         // Re-emit the opening tag as escaped text, then its collected content
-        const rootFallback = escapeHtml(`[${orphan.tag}]`) + orphan.parts.join('');
+        const rootFallback = (orphan.literal ?? escapeHtml(`[${orphan.tag}]`)) + orphan.parts.join('');
         current().parts.push(rootFallback);
       }
 
-      const frame = stack.pop()!;
-      const inner = frame.parts.join('');
-
-      const html = closeTag(frame.tag, frame.value, frame.rawAttrs, inner);
-      emit(html);
+      finishFrame(stack.pop()!);
     }
   }
 
   // Flush unclosed tags
   while (stack.length > 1) {
     const orphan = stack.pop()!;
-    const fallback = escapeHtml(`[${orphan.tag}]`) + orphan.parts.join('');
+    const fallback = (orphan.literal ?? escapeHtml(`[${orphan.tag}]`)) + orphan.parts.join('');
     current().parts.push(fallback);
   }
 

@@ -1,0 +1,27 @@
+@if (notFound()) {
+  <p class="faction-not-found" i18n="@@factionPage.notFound">Faction not found.</p>
+}
+
+@if (faction(); as f) {
+  <div class="faction-page-header">
+    @if (f.icon) {
+      <img class="faction-page-icon" [src]="f.icon" [alt]="f.name" />
+    }
+    <h1>{{ f.name }}</h1>
+    @if (f.parent_id && f.parent_name) {
+      <p class="faction-page-parent">
+        <a [routerLink]="['/faction', f.parent_id]">{{ f.parent_name }}</a>
+      </p>
+    }
+    @if (isPending()) {
+      <p class="faction-pending-note" i18n="@@factionPage.pending">This faction is pending approval.</p>
+    }
+  </div>
+
+  @if (f.description_html) {
+    <div class="faction-page-description" appRouterLinks [innerHTML]="f.description_html | safeHtml"></div>
+  }
+
+  <h2 i18n="@@factionPage.chronologies">Chronologies</h2>
+  <app-chronology-list-block [factionId]="f.id" />
+}

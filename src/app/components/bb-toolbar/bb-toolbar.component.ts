@@ -1,23 +1,35 @@
-import { Component, inject, Input, Output, EventEmitter, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, Input, Output, EventEmitter, signal, ChangeDetectionStrategy, DestroyRef, ElementRef, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule } from '@angular/forms';
 import { ImageUploadComponent } from '../image-upload/image-upload.component';
 import { GridBuilderComponent } from '../grid-builder/grid-builder.component';
 import { TableBuilderComponent } from '../table-builder/table-builder.component';
+import { AudioPick, AudioSourcePickerComponent } from '../audio-source-picker/audio-source-picker.component';
 import { ApiService } from '../../services/api.service';
-import { SmileCategoryWithSmiles } from '../../models/Smile';
+import { Smile, SmileCategoryWithSmiles, SmileTree } from '../../models/Smile';
+import { AuthService } from '../../services/auth.service';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
+
+/** Mirrors the backend MaxUserSmileBytes limit so oversized files are rejected before uploading. */
+const MAX_SMILE_BYTES = 512 * 1024;
+/** The image host can take a moment to serve a fresh upload, so the new smile is probed this many times before being shown anyway. */
+const SMILE_LOAD_ATTEMPTS = 10;
+const SMILE_LOAD_RETRY_MS = 500;
 
 @Component({
   selector: 'app-bb-toolbar',
   standalone: true,
-  imports: [FormsModule, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent],
+  imports: [FormsModule, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
   templateUrl: './bb-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './bb-toolbar.component.css',
 })
 export class BbToolbarComponent {
   private apiService = inject(ApiService);
+  private authService = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
 
   @Input() textarea: HTMLTextAreaElement | null = null;
   @Input() editor: WysiwygDocEditorComponent | null = null;
@@ -29,6 +41,8 @@ export class BbToolbarComponent {
   @Input() npcBlockActive = false;
   @Input() hidePanelActive = false;
   @Input() showProofread = false;
+  /** Tags whose buttons are hidden, e.g. PROFILE_FORBIDDEN_BB_TAGS. */
+  @Input() forbiddenTags: readonly string[] = [];
   @Output() npcBlockClick = new EventEmitter<void>();
   @Output() hiddenMessageClick = new EventEmitter<void>();
 
@@ -41,13 +55,24 @@ export class BbToolbarComponent {
   private urlSelEnd = 0;
   private videoInsertPos = 0;
   private audioInsertPos = 0;
-  audioSource = '';
+  private tooltipSelStart = 0;
+  private tooltipSelEnd = 0;
+  /** Tooltip panel: the visible text (prefilled from the selection) and the tooltip text. */
+  tooltipText = signal('');
+  tooltipDescription = signal('');
+  /** The panel edits the tooltip clicked in the WYSIWYG editor (tooltip text only) instead of inserting one. */
+  editingTooltip = signal(false);
 
   proofreadLoading = signal(false);
   proofreadResult = signal<{ text: string; fixes: string[] } | null>(null);
   proofreadError = signal<string | null>(null);
   smileCategories = signal<SmileCategoryWithSmiles[]>([]);
+  uploadedSmiles = signal<Smile[]>([]);
+  canUploadSmiles = this.authService.isAuthenticated;
+  smileUploading = signal(false);
+  smileError = signal<string | null>(null);
   private smilesLoaded = false;
+  @ViewChild('smileFileInput') private smileFileInput?: ElementRef<HTMLInputElement>;
 
   fonts = ['Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact'];
   colors = ['black', 'white', 'red', 'blue', 'green', 'yellow', 'purple', 'gray', 'silver'];
@@ -70,10 +95,17 @@ export class BbToolbarComponent {
     if (this.activeArea === 'audio' && !this.editor && this.textarea) {
       this.audioInsertPos = this.textarea.selectionStart;
     }
+    if (this.activeArea === 'tooltip') {
+      this.editingTooltip.set(false);
+      this.prefillTooltip();
+    }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
       this.smilesLoaded = true;
-      this.apiService.get<SmileCategoryWithSmiles[]>('smiles').subscribe({
-        next: (data) => this.smileCategories.set(data),
+      this.apiService.get<SmileTree>('smiles').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (data) => {
+          this.smileCategories.set(data.categories);
+          this.uploadedSmiles.set(data.uploaded);
+        },
         error: (err) => console.error('Failed to load smiles', err)
       });
     }
@@ -96,16 +128,63 @@ export class BbToolbarComponent {
     const selected = text.substring(this.urlSelStart, this.urlSelEnd);
     const label = linkText || selected || url;
     const tag = `[url=${url}]${label}[/url]`;
-    this.textarea.value = text.substring(0, this.urlSelStart) + tag + text.substring(this.urlSelEnd);
+    this.setTextareaValue(this.textarea, text.substring(0, this.urlSelStart) + tag + text.substring(this.urlSelEnd));
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.urlSelStart + tag.length, this.urlSelStart + tag.length);
   }
 
-  insertAudio(url: string) {
+  private prefillTooltip() {
+    if (this.editor) {
+      this.tooltipText.set(window.getSelection()?.toString() ?? '');
+      this.tooltipDescription.set('');
+    } else if (this.textarea) {
+      this.tooltipSelStart = this.textarea.selectionStart;
+      this.tooltipSelEnd = this.textarea.selectionEnd;
+      this.tooltipText.set(this.textarea.value.substring(this.tooltipSelStart, this.tooltipSelEnd));
+      this.tooltipDescription.set('');
+    }
+  }
+
+  /** Opens the panel to edit the tooltip clicked in the WYSIWYG editor. */
+  editTooltip(description: string) {
+    this.tooltipDescription.set(description);
+    this.editingTooltip.set(true);
+    this.activeArea = 'tooltip';
+  }
+
+  saveTooltip(description: string) {
+    if (!description.trim()) return;
+    this.editor?.updateTooltip(description);
+    this.activeArea = null;
+  }
+
+  removeTooltip() {
+    this.editor?.removeTooltip();
+    this.activeArea = null;
+  }
+
+  /** Replaces the selection with a [tooltip]; does nothing until both texts are filled in. */
+  insertTooltip(text: string, description: string) {
+    if (!text.trim() || !description.trim()) return;
+    if (this.editor) {
+      this.editor.insertTooltip(text, description);
+      this.activeArea = null;
+      return;
+    }
+    if (!this.textarea) return;
+    const value = this.textarea.value;
+    const tag = `[tooltip][content]${text}[/content][description]${description}[/description][/tooltip]`;
+    this.setTextareaValue(this.textarea, value.substring(0, this.tooltipSelStart) + tag + value.substring(this.tooltipSelEnd));
+    this.activeArea = null;
+    this.textarea.focus();
+    this.textarea.setSelectionRange(this.tooltipSelStart + tag.length, this.tooltipSelStart + tag.length);
+  }
+
+  insertAudio({ sourceSite, url }: AudioPick) {
     if (!url) { this.activeArea = null; return; }
-    const tag = this.audioSource
-      ? `[audio source_site=${this.audioSource}]${url}[/audio]`
+    const tag = sourceSite
+      ? `[audio source_site=${sourceSite}]${url}[/audio]`
       : `[audio]${url}[/audio]`;
     if (this.editor) {
       this.editor.insertBbCodeBlocks(tag);
@@ -114,7 +193,7 @@ export class BbToolbarComponent {
     }
     if (!this.textarea) return;
     const text = this.textarea.value;
-    this.textarea.value = text.substring(0, this.audioInsertPos) + tag + text.substring(this.audioInsertPos);
+    this.setTextareaValue(this.textarea, text.substring(0, this.audioInsertPos) + tag + text.substring(this.audioInsertPos));
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.audioInsertPos + tag.length, this.audioInsertPos + tag.length);
@@ -130,7 +209,7 @@ export class BbToolbarComponent {
     if (!this.textarea) return;
     const text = this.textarea.value;
     const tag = `[video]${url}[/video]`;
-    this.textarea.value = text.substring(0, this.videoInsertPos) + tag + text.substring(this.videoInsertPos);
+    this.setTextareaValue(this.textarea, text.substring(0, this.videoInsertPos) + tag + text.substring(this.videoInsertPos));
     this.activeArea = null;
     this.textarea.focus();
     this.textarea.setSelectionRange(this.videoInsertPos + tag.length, this.videoInsertPos + tag.length);
@@ -182,6 +261,16 @@ export class BbToolbarComponent {
     return this.editor?.activeFontFamily() ?? null;
   }
 
+  allows(tag: string): boolean {
+    return !this.forbiddenTags.includes(tag);
+  }
+
+  // Fires 'input' so ngModel bindings and form listeners see toolbar edits.
+  private setTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+    textarea.value = value;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   insertTag(tag: string) {
     if (this.editor) {
       this.insertTagWysiwyg(tag);
@@ -199,7 +288,7 @@ export class BbToolbarComponent {
     const closeTag = `[/${tagBase}]`;
 
     const selectedText = text.substring(start, end);
-    textarea.value = text.substring(0, start) + openTag + selectedText + closeTag + text.substring(end);
+    this.setTextareaValue(textarea, text.substring(0, start) + openTag + selectedText + closeTag + text.substring(end));
 
     textarea.focus();
     const newPos = start + openTag.length + selectedText.length;
@@ -287,7 +376,7 @@ export class BbToolbarComponent {
     const text = textarea.value;
     const selectedText = text.substring(this.spoilerSelStart, this.spoilerSelEnd);
     const tag = `[spoiler=${title}]${selectedText}[/spoiler]`;
-    textarea.value = text.substring(0, this.spoilerSelStart) + tag + text.substring(this.spoilerSelEnd);
+    this.setTextareaValue(textarea, text.substring(0, this.spoilerSelStart) + tag + text.substring(this.spoilerSelEnd));
     this.showSpoilerModal = false;
     textarea.focus();
     textarea.setSelectionRange(this.spoilerSelStart + tag.length, this.spoilerSelStart + tag.length);
@@ -304,7 +393,7 @@ export class BbToolbarComponent {
     const textarea = this.textarea;
     const start = textarea.selectionStart;
     const text = textarea.value;
-    textarea.value = text.substring(0, start) + bbCode + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + bbCode + text.substring(start));
     this.activeArea = null;
     textarea.focus();
     textarea.setSelectionRange(start + bbCode.length, start + bbCode.length);
@@ -321,7 +410,7 @@ export class BbToolbarComponent {
     const textarea = this.textarea;
     const start = textarea.selectionStart;
     const text = textarea.value;
-    textarea.value = text.substring(0, start) + bbCode + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + bbCode + text.substring(start));
     this.activeArea = null;
     textarea.focus();
     textarea.setSelectionRange(start + bbCode.length, start + bbCode.length);
@@ -343,7 +432,7 @@ export class BbToolbarComponent {
     const tag = thumbnailUrl
       ? `[url=${url}][img]${thumbnailUrl}[/img][/url]`
       : `[img]${url}[/img]`;
-    textarea.value = text.substring(0, start) + tag + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + tag + text.substring(start));
     textarea.focus();
     textarea.setSelectionRange(start + tag.length, start + tag.length);
   }
@@ -391,7 +480,7 @@ export class BbToolbarComponent {
     if (this.editor) {
       this.editor.setValue(result.text);
     } else if (this.textarea) {
-      this.textarea.value = result.text;
+      this.setTextareaValue(this.textarea, result.text);
     }
     this.proofreadResult.set(null);
   }
@@ -411,8 +500,65 @@ export class BbToolbarComponent {
     const start = textarea.selectionStart;
     const text = textarea.value;
     const tag = `[img]${url}[/img]`;
-    textarea.value = text.substring(0, start) + tag + text.substring(start);
+    this.setTextareaValue(textarea, text.substring(0, start) + tag + text.substring(start));
     textarea.focus();
     textarea.setSelectionRange(start + tag.length, start + tag.length);
+  }
+
+  openSmileFilePicker() {
+    this.smileFileInput?.nativeElement.click();
+  }
+
+  onSmileFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > MAX_SMILE_BYTES) {
+      this.smileError.set($localize`:@@postform.smileTooLarge:Smile image must be at most 512 KB.`);
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    this.smileError.set(null);
+    this.smileUploading.set(true);
+    this.apiService.postForm<Smile>('smile/upload', formData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (smile) => {
+        this.whenImageLoads(smile.url, SMILE_LOAD_ATTEMPTS).then(() => {
+          this.uploadedSmiles.update(list => [...list, smile]);
+          this.smileUploading.set(false);
+        });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.smileUploading.set(false);
+        this.smileError.set(err.status === 409
+          ? $localize`:@@postform.smileLimitReached:You have reached the limit of uploaded smiles. Delete some to upload new ones.`
+          : $localize`:@@postform.smileUploadFailed:Failed to upload the smile.`);
+      },
+    });
+  }
+
+  /** Resolves once the image loads, or after the last failed attempt. */
+  private whenImageLoads(url: string, attemptsLeft: number): Promise<void> {
+    return new Promise(resolve => {
+      const probe = new Image();
+      probe.onload = () => resolve();
+      probe.onerror = () => {
+        if (attemptsLeft <= 1) {
+          resolve();
+          return;
+        }
+        setTimeout(() => this.whenImageLoads(url, attemptsLeft - 1).then(resolve), SMILE_LOAD_RETRY_MS);
+      };
+      probe.src = url;
+    });
+  }
+
+  deleteUploadedSmile(smile: Smile) {
+    this.smileError.set(null);
+    this.apiService.get(`smile/delete/${smile.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.uploadedSmiles.update(list => list.filter(s => s.id !== smile.id)),
+      error: () => this.smileError.set($localize`:@@postform.smileDeleteFailed:Failed to delete the smile.`),
+    });
   }
 }

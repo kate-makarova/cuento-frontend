@@ -5,6 +5,9 @@ import { CustomFieldsData, CustomFieldValue } from '../../models/Character';
 import { FieldTemplate } from '../../models/FieldTemplate';
 import { FieldDisplayComponent } from '../field-display/field-display.component';
 import { UserInfoComponent } from '../user-info/user-info.component';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
+
+export const WANTED_CHARACTER_CARD_IMPORTS = [RouterLink, FieldDisplayComponent, UserInfoComponent];
 
 export interface WantedCharacterCardField {
   fieldMachineName: string;
@@ -17,7 +20,7 @@ export interface WantedCharacterCardField {
 @Component({
   selector: 'app-wanted-character-card',
   standalone: true,
-  imports: [RouterLink, FieldDisplayComponent, UserInfoComponent],
+  imports: WANTED_CHARACTER_CARD_IMPORTS,
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './wanted-character-card.component.html',
 })
@@ -81,3 +84,6 @@ export class WantedCharacterCardComponent implements OnChanges {
       .sort((a, b) => a.order - b.order);
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const WANTED_CHARACTER_CARD_OVERRIDABLE: OverridableComponent = { key: 'wanted-character-card', base: WantedCharacterCardComponent, imports: WANTED_CHARACTER_CARD_IMPORTS };

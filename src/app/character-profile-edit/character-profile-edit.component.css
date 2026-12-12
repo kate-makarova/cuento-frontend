@@ -1,0 +1,58 @@
+.profile-preview-panel {
+  margin-bottom: 20px;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.profile-preview-panel h2 {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-preview-pending {
+  font-size: 0.6em;
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+.profile-preview-stale {
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.profile-preview-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  margin-left: auto;
+  opacity: 0.6;
+}
+
+.profile-preview-close:hover {
+  opacity: 1;
+}
+
+/* On narrow screens the preview is a side panel over the form. */
+@media (max-width: 800px) {
+  .profile-preview-panel {
+    position: fixed;
+    right: 0;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    margin-bottom: 0;
+    overflow-y: auto;
+    z-index: 200;
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
+    /* Covers the form, so it needs a background. Forum stylesheets can set --profile-preview-bg. */
+    background: var(--profile-preview-bg, #fff);
+  }
+}
+
+.bbcode-error,
+.save-error {
+  color: #b00020;
+}

@@ -1,0 +1,69 @@
+@if (visible()) {
+  <div class="category associations-block">
+    <div class="maintitle">
+      <p i18n="@@associations.title">Associations</p>
+    </div>
+    <div class="main-content">
+      <div class="main-item">
+        @if (error()) {
+          <p class="associations-error" role="alert">{{ error() }}</p>
+        }
+        @if (notice()) {
+          <p class="associations-notice">{{ notice() }}</p>
+        }
+
+        @if (approved().length > 0) {
+          <ul class="associations-approved">
+            @for (a of approved(); track a.id) {
+              <li>
+                <a [routerLink]="['/playlist', a.playlist_id]">{{ a.playlist_name }}</a>
+                <span class="associations-owner"> ({{ a.playlist_owner }})</span>
+                @if (a.can_remove) {
+                  <button type="button" class="button association-remove" (click)="remove(a)" title="Detach" i18n-title="@@associations.detach" aria-label="Detach" i18n-aria-label="@@associations.detach"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (pending().length > 0) {
+          <p class="associations-pending-title" i18n="@@associations.proposedTitle">Proposed playlists (only you can see these):</p>
+          <ul class="associations-pending">
+            @for (a of pending(); track a.id) {
+              <li>
+                <a [routerLink]="['/playlist', a.playlist_id]">{{ a.playlist_name }}</a>
+                <span class="associations-proposer"> — <ng-container i18n="@@associations.proposedBy">proposed by</ng-container> {{ a.proposed_by }}</span>
+                <button type="button" class="button association-approve" (click)="approve(a)" i18n="@@associations.approve">Approve</button>
+                <button type="button" class="button association-decline" (click)="decline(a)" i18n="@@associations.decline">Decline</button>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (canAttach()) {
+          @if (pickerOpen()) {
+            <div class="associations-picker">
+              @if (attachable().length === 0) {
+                <p class="associations-no-playlists">
+                  <ng-container i18n="@@associations.noPlaylists">You have no playlists to attach.</ng-container>
+                  <a routerLink="/my-playlists" i18n="@@associations.createPlaylist">Create a playlist</a>
+                </p>
+              } @else {
+                <select name="playlist" [ngModel]="selectedPlaylistId()" (ngModelChange)="selectedPlaylistId.set($event)">
+                  <option [ngValue]="null" disabled i18n="@@associations.choose">Choose a playlist</option>
+                  @for (p of attachable(); track p.id) {
+                    <option [ngValue]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+                <button type="button" class="button association-attach" [disabled]="selectedPlaylistId() === null" (click)="attach()" title="Attach" i18n-title="@@associations.attach" aria-label="Attach" i18n-aria-label="@@associations.attach"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+              }
+              <button type="button" class="button" (click)="pickerOpen.set(false)" i18n="@@common.cancel">Cancel</button>
+            </div>
+          } @else {
+            <button type="button" class="button associations-open-picker" (click)="openPicker()" title="Attach a playlist" i18n-title="@@associations.attachPlaylist" aria-label="Attach a playlist" i18n-aria-label="@@associations.attachPlaylist"><i class="bi bi-paperclip" aria-hidden="true"></i></button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+}

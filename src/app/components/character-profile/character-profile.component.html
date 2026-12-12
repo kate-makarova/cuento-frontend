@@ -1,4 +1,4 @@
-@if (!post) {
+@if (!post && !previewProfile) {
   <div class="character-selector">
     @if (authService.isAuthenticated()) {
       <select [(ngModel)]="selectedCharacterId" (change)="onSelect()" style="width: 100%; margin-bottom: 10px;">
@@ -35,9 +35,9 @@
         <div class="avatar-empty"></div>
       }
     </li>
-    @if (isCharacter && post?.character_profile?.factions?.length) {
+    @if (isCharacter && factions.length) {
       <li class="pa-factions">
-        @for (faction of post!.character_profile!.factions!; track faction.id) {
+        @for (faction of factions; track faction.id) {
           <span class="faction-badge">{{ faction.icon ? faction.icon + ' ' : '' }}{{ faction.name }}</span>
         }
       </li>
@@ -52,34 +52,39 @@
     @if (isCharacter && customFields.length > 0) {
       @for(field of customFields; track (field.fieldMachineName || $index); let j = $index) {
         <li class="pa-fld{{ j }}">
-          @switch (field.type) {
-            @case('short_text') {
-              <app-short-text-field-display
-                [fieldMachineName]="field.fieldMachineName"
-                [fieldId]="post ? post.id + '-' + field.fieldMachineName : field.fieldMachineName"
-                [fieldName]="field.fieldName"
-                [fieldValue]="field.fieldValue"></app-short-text-field-display>
-            }
-            @case('long_text') {
-              <app-long-text-field-display
-                [fieldMachineName]="field.fieldMachineName"
-                [fieldId]="post ? post.id + '-' + field.fieldMachineName : field.fieldMachineName"
-                [showFieldName]="field.showFieldName"
-                [fieldName]="field.fieldName"
-                [fieldValue]="field.fieldValue"></app-long-text-field-display>
-            }
-            @case('number') {
-              <app-number-field-display
-                [fieldMachineName]="field.fieldMachineName"
-                [fieldId]="post ? post.id + '-' + field.fieldMachineName : field.fieldMachineName"
-                [fieldName]="field.fieldName"
-                [fieldValue]="field.fieldValue"></app-number-field-display>
-            }
-            @case('image') {
-              <app-image-field-display [fieldName]="field.fieldName" [fieldValue]="field.fieldValue"></app-image-field-display>
-            }
-            @case('cropped_image') {
-              <app-cropped-image-field-display [fieldName]="field.fieldName" [fieldValue]="field.fieldValue"></app-cropped-image-field-display>
+          @if (field.error) {
+            <label [class]="'field-' + field.fieldMachineName">{{ field.fieldName }}</label>
+            <div class="bbcode-error">{{ field.error }}</div>
+          } @else {
+            @switch (field.type) {
+              @case('short_text') {
+                <app-short-text-field-display
+                  [fieldMachineName]="field.fieldMachineName"
+                  [fieldId]="post ? post.id + '-' + field.fieldMachineName : field.fieldMachineName"
+                  [fieldName]="field.fieldName"
+                  [fieldValue]="field.fieldValue"></app-short-text-field-display>
+              }
+              @case('long_text') {
+                <app-long-text-field-display
+                  [fieldMachineName]="field.fieldMachineName"
+                  [fieldId]="post ? post.id + '-' + field.fieldMachineName : field.fieldMachineName"
+                  [showFieldName]="field.showFieldName"
+                  [fieldName]="field.fieldName"
+                  [fieldValue]="field.fieldValue"></app-long-text-field-display>
+              }
+              @case('number') {
+                <app-number-field-display
+                  [fieldMachineName]="field.fieldMachineName"
+                  [fieldId]="post ? post.id + '-' + field.fieldMachineName : field.fieldMachineName"
+                  [fieldName]="field.fieldName"
+                  [fieldValue]="field.fieldValue"></app-number-field-display>
+              }
+              @case('image') {
+                <app-image-field-display [fieldName]="field.fieldName" [fieldValue]="field.fieldValue"></app-image-field-display>
+              }
+              @case('cropped_image') {
+                <app-cropped-image-field-display [fieldName]="field.fieldName" [fieldValue]="field.fieldValue"></app-cropped-image-field-display>
+              }
             }
           }
         </li>

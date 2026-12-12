@@ -1,9 +1,10 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ViewtopicComponent } from './viewtopic.component';
 import { TopicService } from '../services/topic.service';
 import { ForumService } from '../services/forum.service';
 import { CharacterService } from '../services/character.service';
 import { AuthService } from '../services/auth.service';
+import { PlaylistService } from '../services/playlist.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject, EMPTY } from 'rxjs';
 import { signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
@@ -13,16 +14,24 @@ import { CommonModule } from '@angular/common';
 import { RouterTestingModule } from '@angular/router/testing';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { ApiService } from '../services/api.service';
+import { By } from '@angular/platform-browser';
+import { EpisodeCreateComponent } from '../episode-create/episode-create.component';
+import { CharacterCreateComponent } from '../character-create/character-create.component';
 
 @Component({
   selector: 'app-episode-create',
   changeDetection: ChangeDetectionStrategy.Eager,
-  template: ''
+  template: '',
+  providers: [{ provide: EpisodeCreateComponent, useExisting: MockEpisodeCreateComponent }]
 })
 class MockEpisodeCreateComponent {
+  confirmLeave = jasmine.createSpy('confirmLeave').and.resolveTo(false);
   @Input() initialData: any;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 }
 
 @Component({
@@ -34,6 +43,8 @@ class MockCharacterCreateComponent {
   @Input() initialData: any;
   @Output() formSubmit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
+  @Input() canDelete = false;
+  @Output() deleteTopic = new EventEmitter<void>();
 }
 
 describe('ViewtopicComponent', () => {
@@ -79,7 +90,7 @@ describe('ViewtopicComponent', () => {
     postsSignal = signal(mockPosts);
     currentPageSignal = signal({ page: 1, topicId: 1 });
 
-    topicServiceSpy = jasmine.createSpyObj('TopicService', ['loadTopic', 'loadPosts', 'createPost', 'updatePost', 'updateLocalPost', 'updateTopic', 'updateLocalTopic', 'clear', 'removeLocalPost'], {
+    topicServiceSpy = jasmine.createSpyObj('TopicService', ['loadTopic', 'loadPosts', 'createPost', 'updatePost', 'updateLocalPost', 'updateTopic', 'updateLocalTopic', 'clear', 'removeLocalPost', 'deleteTopic'], {
       topic: topicSignal,
       posts: postsSignal,
       currentPage: currentPageSignal,
@@ -107,6 +118,7 @@ describe('ViewtopicComponent', () => {
         { provide: ForumService, useValue: forumServiceSpy },
         { provide: CharacterService, useValue: characterServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
+        { provide: PlaylistService, useValue: { associations: () => of({ approved: [], pending: [], can_attach: false }) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -118,7 +130,7 @@ describe('ViewtopicComponent', () => {
       ]
     })
     .overrideComponent(ViewtopicComponent, {
-      remove: { imports: [MockEpisodeCreateComponent, MockCharacterCreateComponent] },
+      remove: { imports: [EpisodeCreateComponent, CharacterCreateComponent] },
       add: { imports: [MockEpisodeCreateComponent, MockCharacterCreateComponent] }
     })
     .compileComponents();
@@ -185,6 +197,105 @@ describe('ViewtopicComponent', () => {
     expect(headerEdit?.textContent?.trim()).toContain('Edit');
   });
 
+  describe('delete topic', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const formDeleteButton = () => root().querySelector('form button.topic-delete') as HTMLElement | null;
+    const modal = () => root().querySelector('.modal-overlay h2');
+    const openEditForm = (topic: Partial<Topic>) => {
+      topicSignal.set({ ...mockTopic, id: 1, subforum_id: 7, ...topic });
+      fixture.detectChanges();
+      component.editTopic(new Event('click'));
+      fixture.detectChanges();
+    };
+
+    it('has no delete link in the topic header', () => {
+      topicSignal.set({ ...mockTopic, id: 1, can_delete: true });
+      fixture.detectChanges();
+      expect(root().querySelector('.main-header .topic-delete')).toBeNull();
+    });
+
+    it('shows Delete next to Deactivate in the general topic edit form', () => {
+      openEditForm({ can_delete: true });
+      const button = formDeleteButton();
+      expect(button?.textContent?.trim()).toBe('Delete');
+      expect(button?.previousElementSibling?.textContent?.trim()).toBe('Deactivate');
+    });
+
+    it('hides Delete in the edit form when can_delete is false', () => {
+      openEditForm({ can_delete: false });
+      expect(formDeleteButton()).toBeNull();
+    });
+
+    it('shows Delete in the lore topic edit form', () => {
+      openEditForm({ type: TopicType.lore, can_delete: true });
+      expect(formDeleteButton()?.textContent?.trim()).toBe('Delete');
+    });
+
+    it('passes canDelete to the scene edit form and opens the dialog on its deleteTopic event', () => {
+      openEditForm({ type: TopicType.episode, episode: {} as any, can_delete: true });
+      const episodeForm = fixture.debugElement.query(By.directive(MockEpisodeCreateComponent)).componentInstance as MockEpisodeCreateComponent;
+      expect(episodeForm.canDelete).toBeTrue();
+
+      episodeForm.deleteTopic.emit();
+      fixture.detectChanges();
+      expect(modal()?.textContent).toContain('Delete topic?');
+    });
+
+    it('asks the scene edit form before leaving the page', async () => {
+      openEditForm({ type: TopicType.episode, episode: {} as any });
+      const episodeForm = fixture.debugElement.query(By.directive(MockEpisodeCreateComponent)).componentInstance as MockEpisodeCreateComponent;
+      expect(await component.confirmLeave()).toBeFalse();
+      expect(episodeForm.confirmLeave).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves without asking when the scene is not being edited', async () => {
+      topicSignal.set({ ...mockTopic, id: 1, type: TopicType.episode, episode: {} as any });
+      fixture.detectChanges();
+      expect(await component.confirmLeave()).toBeTrue();
+    });
+
+    it('passes canDelete to the character sheet edit form', () => {
+      openEditForm({ type: TopicType.character, character: {} as any, can_delete: false });
+      const characterForm = fixture.debugElement.query(By.directive(MockCharacterCreateComponent)).componentInstance as MockCharacterCreateComponent;
+      expect(characterForm.canDelete).toBeFalse();
+    });
+
+    it('asks for confirmation before deleting', () => {
+      openEditForm({ can_delete: true });
+      formDeleteButton()!.click();
+      fixture.detectChanges();
+      expect(modal()?.textContent).toContain('Delete topic?');
+      expect(topicServiceSpy.deleteTopic).not.toHaveBeenCalled();
+    });
+
+    it('deletes the topic and opens its subforum on confirm', () => {
+      const router = TestBed.inject(Router);
+      const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+      topicServiceSpy.deleteTopic.and.returnValue(of({ subforum_id: 7 }));
+
+      openEditForm({ can_delete: true });
+      formDeleteButton()!.click();
+      fixture.detectChanges();
+      (root().querySelector('.modal-overlay button.btn-deactivate') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(topicServiceSpy.deleteTopic).toHaveBeenCalledWith(1);
+      expect(navigate).toHaveBeenCalledWith(['/viewforum', 7]);
+      expect(modal()).toBeNull();
+    });
+
+    it('closes the dialog without deleting on cancel', () => {
+      openEditForm({ can_delete: true });
+      formDeleteButton()!.click();
+      fixture.detectChanges();
+      (root().querySelectorAll('.modal-overlay button')[1] as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      expect(topicServiceSpy.deleteTopic).not.toHaveBeenCalled();
+    });
+  });
+
   it('should toggle edit mode for topic', () => {
     component.editTopic(new Event('click'));
     expect(component.editingTopic()).toBeTrue();
@@ -205,5 +316,88 @@ describe('ViewtopicComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const pagination = compiled.querySelector('.pagelink');
     expect(pagination?.textContent).toContain('Pages');
+  });
+
+  describe('scroll on page load', () => {
+    let pageLoaded$: Subject<{ page: number; topicId: number }>;
+    let scrollSpy: jasmine.Spy;
+
+    beforeEach(() => {
+      pageLoaded$ = topicServiceSpy.pageLoaded$ as Subject<{ page: number; topicId: number }>;
+      scrollSpy = spyOn(Element.prototype, 'scrollIntoView');
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    });
+
+    it('keeps the scroll position when the same page is reloaded', fakeAsync(() => {
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+      scrollSpy.calls.reset();
+
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+
+      expect(scrollSpy).not.toHaveBeenCalled();
+    }));
+
+    it('scrolls to the requested post when loading by post_id', fakeAsync(() => {
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+      scrollSpy.calls.reset();
+
+      fixture.componentRef.setInput('post_id', 2);
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect((scrollSpy.calls.mostRecent().object as HTMLElement).id).toBe('2');
+    }));
+
+    it('scrolls to the current anchor post when a different page is loaded', fakeAsync(() => {
+      pageLoaded$.next({ page: 1, topicId: 1 });
+      tick();
+      scrollSpy.calls.reset();
+
+      pageLoaded$.next({ page: 2, topicId: 1 });
+      tick();
+
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+    }));
+  });
+
+  describe('remove own reaction', () => {
+    const removeButtons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.reaction-chip')).map(
+      chip => chip.querySelector('.reaction-remove-btn') !== null
+    );
+
+    beforeEach(() => {
+      postsSignal.set([
+        mockPosts[0],
+        {
+          ...mockPosts[1],
+          reactions: [
+            { reaction_id: 3, url: 'r3.png', number: 2, users: [{ id: 1, name: 'User1' }, { id: 2, name: 'User2' }] },
+            { reaction_id: 4, url: 'r4.png', number: 1, users: [{ id: 3, name: 'User3' }] }
+          ]
+        }
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('shows the remove button only on chips the current user reacted with', () => {
+      expect(removeButtons()).toEqual([true, false]);
+    });
+
+    it('shows no remove button when signed out', () => {
+      (authServiceSpy.currentUser as unknown as WritableSignal<unknown>).set(null);
+      fixture.detectChanges();
+      expect(removeButtons()).toEqual([false, false]);
+    });
+
+    it('sends the removal for that post and reaction', () => {
+      const post = spyOn(TestBed.inject(ApiService), 'post').and.returnValue(of(undefined));
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.reaction-remove-btn')!.click();
+
+      expect(post.calls.allArgs()).toEqual([['post-reaction/delete', { post_id: 2, reaction_id: 3 }]]);
+    });
   });
 });

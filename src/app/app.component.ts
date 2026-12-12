@@ -5,6 +5,7 @@ import {FooterComponent} from './components/footer/footer.component';
 import {combineLatest, filter, map, mergeMap, take} from 'rxjs';
 import {ToastComponent} from './components/toast/toast.component';
 import {ScrollNavComponent} from './components/scroll-nav/scroll-nav.component';
+import {PlayerComponent} from './components/player/player.component';
 import {BoardService} from './services/board.service';
 import {AuthService} from './services/auth.service';
 import {FeatureService} from './services/feature.service';
@@ -14,10 +15,12 @@ import {NotificationService} from './services/notification.service';
 import {PushService} from './services/push.service';
 import {ApiService} from './services/api.service';
 import {DomSanitizer, SafeHtml} from '@angular/platform-browser';
+import { NgComponentOutlet } from '@angular/common';
 import { RouterLinksDirective } from './directives/router-links.directive';
 import { environment } from '../environments/environment';
-import { HeaderComponent } from './components/header/header.component';
+import { HEADER_OVERRIDABLE } from './components/header/header.component';
 import { CharacterService } from './services/character.service';
+import { overridableComponent } from './runtime-templates/runtime-templates';
 
 interface WidgetField {
   field_name: string;
@@ -36,7 +39,7 @@ interface WidgetEntity {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, FooterComponent, ToastComponent, ScrollNavComponent, RouterLinksDirective, HeaderComponent],
+  imports: [RouterOutlet, FooterComponent, ToastComponent, ScrollNavComponent, PlayerComponent, RouterLinksDirective, NgComponentOutlet],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
@@ -52,6 +55,7 @@ export class AppComponent implements OnInit {
   private apiService = inject(ApiService);
   private sanitizer = inject(DomSanitizer);
 
+  headerComponent = overridableComponent(HEADER_OVERRIDABLE);
   footerPanelHtml = signal<SafeHtml>('');
   private needsFooterProcessing = false;
 

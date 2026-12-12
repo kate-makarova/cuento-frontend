@@ -1,9 +1,9 @@
-import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { Workflow } from '../../models/Workflow';
-import { EVENT_OPTIONS, HANDLER_OPTIONS, TOPIC_STATUS_OPTIONS } from '../admin-workflows/workflow-options';
+import { EVENT_OPTIONS, HANDLER_OPTIONS, STATUS_OPTIONS_BY_EVENT, StatusOption } from '../admin-workflows/workflow-options';
 
 type SaveState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -23,7 +23,6 @@ export class AdminWorkflowEditComponent implements OnInit {
 
   readonly eventOptions = EVENT_OPTIONS;
   readonly handlerOptions = HANDLER_OPTIONS;
-  readonly topicStatusOptions = TOPIC_STATUS_OPTIONS;
 
   workflowId = signal<number | null>(null);
 
@@ -34,8 +33,14 @@ export class AdminWorkflowEditComponent implements OnInit {
   // handler config fields
   targetSubforumId = signal<number | null>(null);
 
-  // event config fields
+  // event config fields; null means "any status"
+  oldStatus = signal<number | null>(null);
   newStatus = signal<number | null>(null);
+
+  // Status choices for the selected trigger, or null when the trigger has no status filter.
+  readonly statusOptions = computed<readonly StatusOption[] | null>(
+    () => STATUS_OPTIONS_BY_EVENT[this.event_name()] ?? null,
+  );
 
   saveState = signal<SaveState>('idle');
   saveError = signal('');
@@ -61,12 +66,20 @@ export class AdminWorkflowEditComponent implements OnInit {
         if (workflow.handler_function === 'MoveTopic') {
           this.targetSubforumId.set((workflow.config['target_subforum_id'] as number) ?? null);
         }
-        if (workflow.event_name === 'TopicStatusChanged' && workflow.event_config) {
+        if (this.statusOptions() && workflow.event_config) {
+          this.oldStatus.set((workflow.event_config['old_status'] as number) ?? null);
           this.newStatus.set((workflow.event_config['new_status'] as number) ?? null);
         }
       },
       error: () => this.loadError.set(true),
     });
+  }
+
+  // Status values differ per trigger, so a status picked for the previous trigger is dropped.
+  selectEvent(eventName: string): void {
+    this.event_name.set(eventName);
+    this.oldStatus.set(null);
+    this.newStatus.set(null);
   }
 
   private buildConfig(): Record<string, unknown> {
@@ -77,8 +90,8 @@ export class AdminWorkflowEditComponent implements OnInit {
   }
 
   private buildEventConfig(): Record<string, unknown> | null {
-    if (this.event_name() === 'TopicStatusChanged') {
-      return { new_status: this.newStatus() };
+    if (this.statusOptions()) {
+      return { old_status: this.oldStatus(), new_status: this.newStatus() };
     }
     return null;
   }
@@ -104,7 +117,7 @@ export class AdminWorkflowEditComponent implements OnInit {
       },
       error: () => {
         this.saveState.set('error');
-        this.saveError.set('Failed to save workflow');
+        this.saveError.set($localize`:@@admin.workflowEdit.saveError:Failed to save workflow`);
       },
     });
   }

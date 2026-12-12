@@ -1,0 +1,65 @@
+<div class="modal-overlay">
+  <div class="modal-content chronology-form">
+    @if (isEdit()) {
+      <h2 i18n="@@chronologyForm.editTitle">Edit chronology</h2>
+    } @else {
+      <h2 i18n="@@chronologyForm.createTitle">Create chronology</h2>
+    }
+
+    <form (submit)="submit()">
+      <div class="form-group">
+        <label for="chronology-title" i18n="@@chronologyForm.title">Title</label>
+        <input id="chronology-title" type="text" name="title" maxlength="255" required
+               [ngModel]="title()" (ngModelChange)="title.set($event)" />
+      </div>
+
+      <div class="form-group">
+        <label for="chronology-faction" i18n="@@chronologyForm.faction">Faction</label>
+        <select id="chronology-faction" name="faction" [ngModel]="selectedFactionId()" (ngModelChange)="selectedFactionId.set($event)">
+          <option [ngValue]="null" i18n="@@chronologyForm.noFaction">No faction</option>
+          @for (faction of factionOptions(); track faction.id) {
+            <option [ngValue]="faction.id">{{ faction.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="chronology-calendar" i18n="@@chronologyForm.calendar">Calendar</label>
+        <select id="chronology-calendar" name="calendar" [ngModel]="calendarId()" (ngModelChange)="calendarId.set($event)">
+          @for (calendar of calendars(); track calendar.id) {
+            <option [ngValue]="calendar.id">{{ calendar.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="chronology-date-field" i18n="@@chronologyForm.dateField">Event date from scene field</label>
+        <select id="chronology-date-field" name="dateField" [ngModel]="dateField()" (ngModelChange)="dateField.set($event)">
+          <option value="" i18n="@@chronologyForm.enterByHand">None — enter by hand</option>
+          @for (field of dateFieldOptions(); track field.machine_field_name) {
+            <option [value]="field.machine_field_name">{{ field.human_field_name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="chronology-description-field" i18n="@@chronologyForm.descriptionField">Event description from scene field</label>
+        <select id="chronology-description-field" name="descriptionField" [ngModel]="descriptionField()" (ngModelChange)="descriptionField.set($event)">
+          <option value="" i18n="@@chronologyForm.enterByHand">None — enter by hand</option>
+          @for (field of descriptionFieldOptions(); track field.machine_field_name) {
+            <option [value]="field.machine_field_name">{{ field.human_field_name }}</option>
+          }
+        </select>
+      </div>
+
+      @if (error()) {
+        <p class="chronology-error" role="alert">{{ error() }}</p>
+      }
+
+      <div class="buttons">
+        <button type="submit" class="button" [disabled]="!canSubmit()" i18n="@@chronologyForm.save">Save</button>
+        <button type="button" class="button" (click)="closed.emit()" i18n="@@chronologyForm.cancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>

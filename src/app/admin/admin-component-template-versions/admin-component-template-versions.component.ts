@@ -1,7 +1,7 @@
-import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
-import { BreadcrumbsComponent } from '../../components/breadcrumbs/breadcrumbs.component';
+import { BreadcrumbItem, BreadcrumbsComponent } from '../../components/breadcrumbs/breadcrumbs.component';
 
 export interface ComponentTemplateVersion {
   id: number;
@@ -35,6 +35,12 @@ export class AdminComponentTemplateVersionsComponent implements OnInit {
 
   showUnpublishModal = signal(false);
   unpublishState = signal<ActionState>('idle');
+
+  breadcrumbs = computed<BreadcrumbItem[]>(() => [
+    { label: 'Admin', link: '/admin' },
+    { label: 'Custom Templates', link: '/admin/frontend-templates' },
+    { label: $localize`:@@admin.componentTemplate.versionsBreadcrumb:${this.componentName()}:INTERPOLATION: versions` },
+  ]);
 
   get hasActiveVersion(): boolean {
     return this.versions().some(v => v.is_active);

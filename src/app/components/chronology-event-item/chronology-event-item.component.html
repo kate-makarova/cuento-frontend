@@ -1,0 +1,60 @@
+@let ev = event();
+<div class="chronology-event-date">{{ ev.date_text }}</div>
+<div class="chronology-event-body">
+  @if (ev.is_event_group) {
+    <div class="spoiler-box chronology-group" [class.open]="isOpen()" [class.closed]="!isOpen()">
+      <button type="button" class="spoiler-header chronology-group-header" [attr.aria-expanded]="isOpen()"
+              (click)="toggle.emit(ev.id)">{{ ev.title }}</button>
+      @if (isOpen()) {
+        <div class="chronology-group-content">
+          @if (ev.characters.length > 0) {
+            <ul class="chronology-event-characters">
+              @for (character of ev.characters; track character.id) {
+                <li><a [routerLink]="['/character', character.id]">{{ character.name }}</a></li>
+              }
+            </ul>
+          }
+          @if (ev.description_html) {
+            <div class="chronology-event-description" appRouterLinks [innerHTML]="ev.description_html | safeHtml"></div>
+          }
+          @if (isEmptyGroup()) {
+            <p class="chronology-group-empty" i18n="@@chronologyTimeline.groupEmpty">No events in this group yet.</p>
+          } @else {
+            <ol class="chronology-timeline chronology-nested">
+              @for (child of ev.children; track child.id) {
+                <li appChronologyEventItem [event]="child" [editMode]="editMode()" [openGroups]="openGroups()"
+                    (edit)="edit.emit($event)" (remove)="remove.emit($event)"
+                    (addNested)="addNested.emit($event)" (toggle)="toggle.emit($event)"></li>
+              }
+            </ol>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <h2 class="chronology-event-title">
+      @if (ev.topic_id !== null) {
+        <a [routerLink]="['/viewtopic', ev.topic_id]">{{ ev.title }}</a>
+      } @else {
+        {{ ev.title }}
+      }
+    </h2>
+    @if (ev.characters.length > 0) {
+      <ul class="chronology-event-characters">
+        @for (character of ev.characters; track character.id) {
+          <li><a [routerLink]="['/character', character.id]">{{ character.name }}</a></li>
+        }
+      </ul>
+    }
+    <div class="chronology-event-description" appRouterLinks [innerHTML]="ev.description_html | safeHtml"></div>
+  }
+  @if (editMode()) {
+    <div class="chronology-event-actions">
+      <button type="button" class="button chronology-event-edit" (click)="edit.emit(ev)" i18n="@@chronologyTimeline.editEvent">Edit</button>
+      <button type="button" class="button chronology-event-delete" (click)="remove.emit(ev)" i18n="@@chronologyTimeline.deleteEvent">Delete</button>
+      @if (ev.is_event_group) {
+        <button type="button" class="button chronology-add-nested" (click)="addNested.emit(ev)" i18n="@@chronologyTimeline.addNestedEvent">Add nested event</button>
+      }
+    </div>
+  }
+</div>

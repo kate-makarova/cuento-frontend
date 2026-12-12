@@ -37,6 +37,14 @@ export class ApiService {
     });
   }
 
+  // getBlob fetches a file, such as a backup, for saveBlob.
+  getBlob(endpoint: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${endpoint}`, {
+      headers: this.getHeaders(),
+      responseType: 'blob'
+    });
+  }
+
   post<T>(endpoint: string, body: any): Observable<T> {
     return this.http.post<T>(`${this.apiUrl}/${endpoint}`, body, {
       headers: this.getHeaders()

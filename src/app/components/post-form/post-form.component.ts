@@ -77,7 +77,9 @@ export class PostFormComponent implements AfterViewInit, OnInit, OnDestroy {
 
   autosaveEnabled = signal(true);
   loadedDraftId = signal<number | null>(null);
-  currentDraftGroupId = signal<string | null>(null);
+  // Made here rather than by the backend, so a post sent while the first
+  // autosave is still in flight already names the group it publishes.
+  currentDraftGroupId = signal<string>(crypto.randomUUID());
 
   autoDraftCount = computed(() => this.drafts().filter(d => !d.is_manual).length);
   manualDraftCount = computed(() => this.drafts().filter(d => d.is_manual).length);
@@ -117,6 +119,7 @@ export class PostFormComponent implements AfterViewInit, OnInit, OnDestroy {
   // Autosave
   private autosaveSubject = new Subject<string>();
   private autosaveSub?: Subscription;
+  private autosaveRequest?: Subscription;
   private savedClearTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -152,23 +155,38 @@ export class PostFormComponent implements AfterViewInit, OnInit, OnDestroy {
   ngOnInit() {
     if (this.topicId && this.authService.isAuthenticated()) {
       this.loadDrafts(!this.skipDraftAutoLoad);
-      this.autosaveSub = this.autosaveSubject.pipe(debounceTime(3000)).subscribe(content => {
-        this.autosaveStatus.set('saving');
-        this.saveAutoDraft(content);
-      });
+      this.subscribeAutosave();
     }
+  }
+
+  private subscribeAutosave() {
+    this.autosaveSub = this.autosaveSubject.pipe(debounceTime(3000)).subscribe(content => {
+      this.autosaveStatus.set('saving');
+      this.saveAutoDraft(content);
+    });
+  }
+
+  // Starts a new draft group: the next autosave creates a fresh draft.
+  private startNewDraftGroup() {
+    this.autoDraftId.set(null);
+    this.loadedDraftId.set(null);
+    this.currentDraftGroupId.set(crypto.randomUUID());
   }
 
   private saveAutoDraft(content: string) {
     const existingId = this.autoDraftId();
-    const onError = () => this.autosaveStatus.set('idle');
+    const onError = (err: { status?: number }) => {
+      // 409: a post was already created from this draft group (e.g. in another tab).
+      if (err?.status === 409) this.startNewDraftGroup();
+      this.autosaveStatus.set('idle');
+    };
 
     if (!content.trim() && existingId) {
-      this.apiService.get(`post-draft/delete/${existingId}`).subscribe({
+      this.autosaveRequest = this.apiService.get(`post-draft/delete/${existingId}`).subscribe({
         next: () => {
           this.autoDraftId.set(null);
           if (this.loadedDraftId() === existingId) this.loadedDraftId.set(null);
-          if (this.drafts().filter(d => d.id !== existingId).length === 0) this.currentDraftGroupId.set(null);
+          if (this.drafts().filter(d => d.id !== existingId).length === 0) this.currentDraftGroupId.set(crypto.randomUUID());
           this.autosaveStatus.set('idle');
           this.loadDrafts();
         },
@@ -195,14 +213,15 @@ export class PostFormComponent implements AfterViewInit, OnInit, OnDestroy {
     };
 
     if (!existingId) {
-      this.apiService.post<PostDraft>('post-draft/create', {
+      this.autosaveRequest = this.apiService.post<PostDraft>('post-draft/create', {
+        draft_id: this.currentDraftGroupId(),
         character_id: this.draftCharacterId(),
         topic_id: this.topicId,
         is_manual: false,
         content,
       }).subscribe({ next: onSuccess, error: onError });
     } else {
-      this.apiService.post<PostDraft>(`post-draft/update/${existingId}`, {
+      this.autosaveRequest = this.apiService.post<PostDraft>(`post-draft/update/${existingId}`, {
         character_id: this.draftCharacterId(),
         topic_id: this.topicId,
         is_manual: false,
@@ -338,19 +357,21 @@ export class PostFormComponent implements AfterViewInit, OnInit, OnDestroy {
 
   // --- Public API used by viewtopic ---
 
+  // Drops the debounced save and aborts one already sent. An aborted request
+  // may still have reached the server; the backend refuses draft saves for a
+  // group a post was created from, so it cannot bring the draft back.
   cancelPendingAutosave(): void {
     this.autosaveSub?.unsubscribe();
+    this.autosaveRequest?.unsubscribe();
+    if (this.savedClearTimer) { clearTimeout(this.savedClearTimer); this.savedClearTimer = null; }
     this.autosaveStatus.set('idle');
-    this.autosaveSub = this.autosaveSubject.pipe(debounceTime(3000)).subscribe(content => {
-      this.autosaveStatus.set('saving');
-      this.saveAutoDraft(content);
-    });
+    this.subscribeAutosave();
   }
 
+  // Called after a post was created: its draft group is published, so later
+  // typing starts a new one.
   reloadDrafts(): void {
-    this.autoDraftId.set(null);
-    this.loadedDraftId.set(null);
-    this.currentDraftGroupId.set(null);
+    this.startNewDraftGroup();
     this.loadDrafts();
   }
 

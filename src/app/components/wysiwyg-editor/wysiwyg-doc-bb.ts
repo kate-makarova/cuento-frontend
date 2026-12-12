@@ -51,6 +51,24 @@ function findMatchingClose(text: string, tag: string, from: number): number {
   return -1;
 }
 
+// [start, end) of each top-level [tooltip]…[/tooltip]. Line breaks and block-looking tags
+// inside a tooltip belong to it, so block and line splitting must not cut through these.
+function tooltipRanges(text: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  const open = /\[tooltip\]/gi;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(text)) !== null) {
+    const ci = findMatchingClose(text, 'tooltip', m.index + m[0].length);
+    if (ci === -1) break;
+    const end = ci + '[/tooltip]'.length;
+    ranges.push([m.index, end]);
+    open.lastIndex = end;
+  }
+  return ranges;
+}
+
+const insideRange = (ranges: [number, number][], i: number) => ranges.some(([s, e]) => i > s && i < e);
+
 function parseGridContent(content: string, columns: number): GridNode {
   const re = /\[grid-item\b([^\]]*)\]/gi;
   let m: RegExpExecArray | null;
@@ -121,9 +139,15 @@ function parseBlocks(text: string): BlockNode[] {
   // Matches the opening tag of every block-level construct.
   const blockOpen = /\[code\]|\[quote(?:=[^\]]*)?\]|\[spoiler(?:=[^\]]*)?\]|\[center\]|\[right\]|\[left\]|\[video\]|\[audio(?:\s[^\]]+)?\]|\[npc-block\]|\[hide(?:\s[^\]]+)?\]|\[table\]|\[grid(?:\s[^\]]+)?\]|\[div\b[^\]]*\]/gi;
   let pos = 0;
+  const tooltips = tooltipRanges(text);
 
   let m: RegExpExecArray | null;
   while ((m = blockOpen.exec(text)) !== null) {
+    const tooltip = tooltips.find(([s, e]) => m!.index > s && m!.index < e);
+    if (tooltip) {
+      blockOpen.lastIndex = tooltip[1];
+      continue;
+    }
     // Inline/paragraph content before this block tag → plain paragraphs.
     // Strip one trailing \n: serializeBlock always appends \n as a block
     // separator, so that \n is structural, not a user-visible empty line.
@@ -244,7 +268,51 @@ function parseNpcBlock(content: string): NpcBlockNode {
 // Split raw text on newlines → ParagraphNode[]
 function paraLines(text: string): ParagraphNode[] {
   if (!text) return [{ type: 'paragraph', children: [] }];
-  return text.split('\n').map(line => ({ type: 'paragraph', children: parseInline(line) }));
+  return splitLines(text).map(line => ({ type: 'paragraph', children: parseInline(line) }));
+}
+
+// Splits on line breaks outside tooltips.
+function splitLines(text: string): string[] {
+  const tooltips = tooltipRanges(text);
+  const lines: string[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\n' && !insideRange(tooltips, i)) {
+      lines.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  lines.push(text.slice(start));
+  return lines;
+}
+
+// Inner BB code of the first [name]…[/name] of a tooltip, ignoring nested tooltips;
+// line breaks right inside the part tags are dropped (as on the backend).
+function tooltipPart(inner: string, name: 'content' | 'description'): string | undefined {
+  const nested = tooltipRanges(inner);
+  const lower = inner.toLowerCase();
+  const open = `[${name}]`;
+  let i = lower.indexOf(open);
+  while (i !== -1 && insideRange(nested, i)) i = lower.indexOf(open, i + 1);
+  if (i === -1) return undefined;
+  const after = i + open.length;
+  const ci = findMatchingClose(inner, name, after);
+  return inner.slice(after, ci === -1 ? undefined : ci).replace(/^[\r\n]+|[\r\n]+$/g, '');
+}
+
+// [tooltip] → the [content] as inline nodes carrying a tooltip mark. Content is a single line in
+// the editor, so its inner line breaks become spaces. A nested tooltip keeps its own mark.
+function parseTooltip(inner: string, outerMarks: Mark[]): InlineNode[] {
+  const content = tooltipPart(inner, 'content');
+  if (content === undefined) return [];
+  const description = tooltipPart(inner, 'description') ?? '';
+  const tooltip: Mark | null = description.trim() ? { type: 'tooltip', description } : null;
+  return parseInline(content.replace(/\r?\n/g, ' ')).map(node => {
+    if (node.type !== 'text') return node;
+    const marks = [...outerMarks.filter(o => !node.marks.some(m => m.type === o.type)), ...node.marks];
+    if (tooltip && !marks.some(m => m.type === 'tooltip')) marks.push(tooltip);
+    return { ...node, marks };
+  });
 }
 
 function parseInline(text: string): InlineNode[] {
@@ -269,6 +337,13 @@ function parseInline(text: string): InlineNode[] {
       if (closeImg !== -1) {
         nodes.push({ type: 'img', src: text.slice(after, closeImg) });
         tag.lastIndex = closeImg + '[/img]'.length;
+      }
+    } else if (tagName === 'tooltip' && !isClose) {
+      const after = m.index + m[0].length;
+      const ci    = findMatchingClose(text, 'tooltip', after);
+      if (ci !== -1) {
+        nodes.push(...parseTooltip(text.slice(after, ci), markStack));
+        tag.lastIndex = ci + '[/tooltip]'.length;
       }
     } else if (!isClose) {
       const mark = tagToMark(tagName, attr);
@@ -418,7 +493,32 @@ function serializeBlock(block: BlockNode): string {
 }
 
 function serializeParaContent(para: ParagraphNode): string {
-  return mergeAdjacent(para.children).map(serializeInline).join('');
+  const nodes = mergeAdjacent(para.children);
+  let out = '';
+  for (let i = 0; i < nodes.length;) {
+    const tooltip = tooltipOf(nodes[i]);
+    if (!tooltip) {
+      out += serializeInline(nodes[i++]);
+      continue;
+    }
+    // Consecutive nodes with the same tooltip are one [tooltip]; its [content] keeps their other marks.
+    const group: InlineNode[] = [];
+    while (i < nodes.length && tooltipOf(nodes[i])?.description === tooltip.description) {
+      const node = nodes[i++] as TextNode;
+      group.push({ ...node, marks: node.marks.filter(m => m.type !== 'tooltip') });
+    }
+    const content = mergeAdjacent(group).map(serializeInline).join('');
+    if (content) {
+      out += `[tooltip][content]${content}[/content][description]${tooltip.description}[/description][/tooltip]`;
+    }
+  }
+  return out;
+}
+
+function tooltipOf(node: InlineNode): (Mark & { type: 'tooltip' }) | undefined {
+  return node.type === 'text'
+    ? node.marks.find((m): m is Mark & { type: 'tooltip' } => m.type === 'tooltip')
+    : undefined;
 }
 
 // Merge consecutive text nodes with identical marks to avoid redundant tags
@@ -469,5 +569,6 @@ function wrapMark(text: string, mark: Mark): string {
     case 'font':      return `[font="${mark.value}"]${text}[/font]`;
     case 'size':      return `[size=${mark.value}]${text}[/size]`;
     case 'link':      return `[url=${mark.href}]${text}[/url]`;
+    case 'tooltip':   return text; // grouped into [tooltip] by serializeParaContent
   }
 }

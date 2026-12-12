@@ -7,6 +7,7 @@ import { NotificationService } from '../../services/notification.service';
 import { UserShort } from '../../models/UserShort';
 import { Subject, delay } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
 
 interface RecentUser {
   id: number;
@@ -18,10 +19,12 @@ interface RecentCharacter {
   name: string;
 }
 
+export const FOOTER_STATISTICS_IMPORTS = [RouterLink];
+
 @Component({
   selector: 'app-footer-statistics',
   standalone: true,
-  imports: [RouterLink],
+  imports: FOOTER_STATISTICS_IMPORTS,
   templateUrl: './footer-statistics.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './footer-statistics.component.css',
@@ -82,3 +85,6 @@ export class FooterStatisticsComponent implements OnInit, OnDestroy {
     });
   }
 }
+
+// Lets a forum admin replace this component's template (see runtime-templates.ts).
+export const FOOTER_STATISTICS_OVERRIDABLE: OverridableComponent = { key: 'footer-statistics', base: FooterStatisticsComponent, imports: FOOTER_STATISTICS_IMPORTS };

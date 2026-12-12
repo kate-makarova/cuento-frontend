@@ -52,6 +52,9 @@
         } @else {
           <button type="button" class="button btn-deactivate" (click)="requestDeactivateTopic()" i18n="@@common.deactivate">Deactivate</button>
         }
+        @if (canDeleteTopic()) {
+          <button type="button" class="button btn-deactivate topic-delete" (click)="requestDeleteTopic()" i18n="@@common.delete">Delete</button>
+        }
         <button type="button" class="button" (click)="cancelEditTopic()" i18n="@@common.cancel">Cancel</button>
       </form>
     </div>
@@ -62,10 +65,13 @@
       <app-episode-create
         [initialData]="topic().episode"
         (formSubmit)="onUpdateEpisode($event)"
+        [canDelete]="canDeleteTopic()"
+        (deleteTopic)="requestDeleteTopic()"
         (cancel)="cancelEditTopic()">
       </app-episode-create>
     } @else if (showPostForm() || isEpisodeParticipant() || !topic().episode?.has_warnings || topic().episode?.warnings_consent || warningsAcknowledged()) {
-      <app-episode-header [episode]="topic().episode" [canEdit]="topic().can_edit ?? false" (statusChanged)="onEpisodeStatusChanged($event)"></app-episode-header>
+      <ng-container appEpisodeHeader [episode]="topic().episode" [canEdit]="topic().can_edit ?? false" (statusChanged)="onEpisodeStatusChanged($event)" />
+      <app-associations-block entityType="episode" [entityId]="topic().episode!.id" />
     }
   }
 
@@ -114,16 +120,18 @@
       <app-wanted-character-create
         [initialData]="topic().wanted_character"
         (formSubmit)="onUpdateWantedCharacter($event)"
+        [canDelete]="canDeleteTopic()"
+        (deleteTopic)="requestDeleteTopic()"
         (cancel)="cancelEditTopic()">
       </app-wanted-character-create>
     } @else {
-      <app-wanted-character-header
+      <ng-container appWantedCharacterHeader
         [wantedCharacter]="topic().wanted_character"
         [isAuthenticated]="authService.isAuthenticated()"
         [canRevoke]="canRevokeWantedCharacterClaim()"
         (claim)="claimWantedCharacter()"
-        (revoke)="revokeWantedCharacterClaim()">
-      </app-wanted-character-header>
+        (revoke)="revokeWantedCharacterClaim()" />
+      <app-associations-block entityType="wanted_character" [entityId]="topic().wanted_character!.id" />
     }
   }
   @if(isLore()) {
@@ -133,6 +141,9 @@
           <input type="text" name="title" [value]="topic().name" style="flex: 1; font-size: 1.2em; padding: 5px;">
           <button type="submit" class="button" i18n="@@common.save">Save</button>
           <button type="button" class="button" (click)="cancelEditTopic()" i18n="@@common.cancel">Cancel</button>
+          @if (canDeleteTopic()) {
+            <button type="button" class="button btn-deactivate topic-delete" (click)="requestDeleteTopic()" i18n="@@common.delete">Delete</button>
+          }
         </form>
       </div>
     }
@@ -143,10 +154,13 @@
       <app-character-create
         [initialData]="topic().character"
         (formSubmit)="onUpdateCharacter($event)"
+        [canDelete]="canDeleteTopic()"
+        (deleteTopic)="requestDeleteTopic()"
         (cancel)="cancelEditTopic()">
       </app-character-create>
     } @else {
-      <app-character-sheet-header [character]="topic().character" [context]="'topic'"></app-character-sheet-header>
+      <ng-container appCharacterSheetHeader [character]="topic().character" [context]="'topic'" />
+      <app-associations-block entityType="character" [entityId]="topic().character!.id" />
     }
   }
 
@@ -234,6 +248,15 @@
                 <div class="reaction-chip">
                   <img [src]="'/reactions/' + reaction.url" class="reaction-img" alt="" />
                   <span class="reaction-count">{{ reaction.number }}</span>
+                  @if (ownReactionKeys().has(post.id + ':' + reaction.reaction_id)) {
+                    <button
+                      type="button"
+                      class="reaction-remove-btn"
+                      (click)="removeReaction(post.id, reaction.reaction_id)"
+                      title="Remove reaction"
+                      i18n-title="@@viewtopic.removeReaction"
+                    >×</button>
+                  }
                   <div class="reaction-tooltip">
                     @for (user of reaction.users; track user.id) {
                       <a [routerLink]="['/profile', user.id]">{{ user.name }}</a>
@@ -326,7 +349,7 @@
     </div>
   }
 
-  <app-topic-read-by></app-topic-read-by>
+  <app-topic-read-by [topicId]="id()"></app-topic-read-by>
   </div>
 
   <div class="linksb">
@@ -440,6 +463,19 @@
       <div class="buttons">
         <button type="button" class="button btn-deactivate" (click)="confirmDeletePost()" i18n="@@common.delete">Delete</button>
         <button type="button" class="button" (click)="postToDelete.set(null)" i18n="@@common.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showDeleteTopicModal()) {
+  <div class="modal-overlay">
+    <div class="modal-content">
+      <h2 i18n="@@viewtopic.deleteTopicConfirmTitle">Delete topic?</h2>
+      <p i18n="@@viewtopic.deleteTopicConfirmText">The topic and all its posts will be removed from the forum. Are you sure?</p>
+      <div class="buttons">
+        <button type="button" class="button btn-deactivate" (click)="confirmDeleteTopic()" i18n="@@common.delete">Delete</button>
+        <button type="button" class="button" (click)="showDeleteTopicModal.set(false)" i18n="@@common.cancel">Cancel</button>
       </div>
     </div>
   </div>

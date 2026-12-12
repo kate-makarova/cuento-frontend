@@ -4,6 +4,7 @@ import { CurrencyService } from '../../services/currency.service';
 import { RouterLink } from '@angular/router';
 
 import { NotificationData } from '../../models/event';
+import { playlistNotificationLink } from '../../services/playlist.service';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { trigger, transition, style, animate } from '@angular/animations';
@@ -29,6 +30,7 @@ import { trigger, transition, style, animate } from '@angular/animations';
   ]
 })
 export class ToastComponent implements OnInit, OnDestroy {
+  protected readonly playlistLink = playlistNotificationLink;
   private notificationService = inject(NotificationService);
   protected currencyService = inject(CurrencyService);
   private audio = new Audio('/notification.mp3');

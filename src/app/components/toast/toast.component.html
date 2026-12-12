@@ -16,6 +16,8 @@
             <span class="toast-label" i18n="@@toast.title.topicSubscription">Subscription</span>
           } @else if (notification.type === 'ai_message') {
             <span class="toast-label" i18n="@@toast.title.aiMessage">AI</span>
+          } @else if (notification.type === 'playlist_proposal' || notification.type === 'playlist_added') {
+            <span class="toast-label" i18n="@@toast.title.playlist">Playlist</span>
           } @else if (notification.type === 'account_update') {
             <span class="toast-label">{{ currencyService.settings().currency_name }}</span>
           } @else {
@@ -105,6 +107,16 @@
                   }
                   <ng-container i18n="@@toast.accountUpdate.immunitySpendFor"> on archiving immunity.</ng-container>
                 }
+                @case ('currency_spend_post_delete') {
+                  <ng-container i18n="@@toast.accountUpdate.postDeleteSpend">You have lost</ng-container>
+                  <strong> {{ accountUpdate.amount }} </strong>
+                  @if (currencyService.settings().icon_url) {
+                    <img [src]="currencyService.settings().icon_url" class="currency-icon" alt="" />
+                  } @else {
+                    🪙
+                  }
+                  <ng-container i18n="@@toast.accountUpdate.postDeleteSpendFor"> for a deleted scene post.</ng-container>
+                }
                 @case ('currency_income_new_character') {
                   <ng-container i18n="@@toast.accountUpdate.newCharacterIncome">You have earned</ng-container>
                   <strong> {{ accountUpdate.amount }} </strong>
@@ -137,6 +149,8 @@
             </span>
           } @else if (notification.type === 'ai_message') {
             <a class="toast-text toast-text-link" routerLink="/ai-chat" (click)="remove(notification.id)" i18n="@@toast.aiMessage">You have a message from AI</a>
+          } @else if (playlistLink(notification); as link) {
+            <a class="toast-text toast-text-link" [routerLink]="link" (click)="remove(notification.id)">{{ notification.message }}</a>
           } @else {
             <span class="toast-text">{{ notification.message }}</span>
           }

@@ -64,27 +64,7 @@
 </table>
 
 @if (editModalUser(); as user) {
-  <div class="modal-overlay" (click)="closeEditModal()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <h2 i18n="@@adminUsers.editModalTitle">Edit — {{ user.username }}</h2>
-      <div>
-        <label>
-          <span i18n="@@adminUsers.editUsername">Username</span>
-          <input type="text" [value]="editUsername()" (input)="editUsername.set($any($event.target).value)" style="width: 100%;">
-        </label>
-      </div>
-      <div style="margin-top: 10px;">
-        <label>
-          <span i18n="@@adminUsers.editAvatar">Avatar URL</span>
-          <input type="text" [value]="editAvatar()" (input)="editAvatar.set($any($event.target).value)" style="width: 100%;">
-        </label>
-      </div>
-      <div class="buttons" style="margin-top: 15px; text-align: right;">
-        <button class="button" (click)="submitEdit()" i18n="@@common.save">Save</button>
-        <button class="button" (click)="closeEditModal()" i18n="@@common.cancel">Cancel</button>
-      </div>
-    </div>
-  </div>
+  <app-user-edit-modal [userId]="user.id" (saved)="onUserSaved(user, $event)" (closed)="closeEditModal()"></app-user-edit-modal>
 }
 
 @if (absenceModalUser(); as user) {

@@ -39,7 +39,7 @@
     @for (group of filteredGroupedCharacterList(); track $index) {
       <div class="category" [class.faction-pending]="group[0].faction_status === 2">
         <div class="maintitle">
-          <h2 class="faction-title"><span>{{ group[0].name }}</span></h2>
+          <h2 class="faction-title"><span><ng-container *ngTemplateOutlet="factionName; context: { $implicit: group[0] }" /></span></h2>
           @if (group[0].faction_status === 2) {
             <p class="faction-pending-note" i18n="@@characterList.pendingFactionNote">Pending faction — visible to you because you have character claims here.</p>
           }
@@ -77,9 +77,9 @@
           @for (faction of group.slice(1); track faction.id) {
             <div class="faction-block" [class.level-1]="faction.level === 1" [class.level-2]="faction.level >= 2" [class.faction-pending]="faction.faction_status === 2">
               @switch (faction.level) {
-                @case (1) { <h3 class="faction-title">{{ faction.name }}</h3> }
-                @case (2) { <h4 class="faction-title">{{ faction.name }}</h4> }
-                @default { <h5 class="faction-title">{{ faction.name }}</h5> }
+                @case (1) { <h3 class="faction-title"><ng-container *ngTemplateOutlet="factionName; context: { $implicit: faction }" /></h3> }
+                @case (2) { <h4 class="faction-title"><ng-container *ngTemplateOutlet="factionName; context: { $implicit: faction }" /></h4> }
+                @default { <h5 class="faction-title"><ng-container *ngTemplateOutlet="factionName; context: { $implicit: faction }" /></h5> }
               }
               @if (faction.faction_status === 2) {
                 <p class="faction-pending-note" i18n="@@characterList.pendingFactionNote">Pending faction — visible to you because you have character claims here.</p>
@@ -134,3 +134,9 @@
     (created)="onFactionCreated($event)">
   </app-faction-create-modal>
 }
+
+<!-- Faction names link to the faction page, except pending factions, which it does not show. -->
+<ng-template #factionName let-faction>
+  @if (faction.faction_status === 2) { {{ faction.name }} }
+  @else { <a [routerLink]="['/faction', faction.id]">{{ faction.name }}</a> }
+</ng-template>

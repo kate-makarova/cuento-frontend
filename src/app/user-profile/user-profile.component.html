@@ -32,9 +32,13 @@
           @if (isOwnProfile()) {
             <a [routerLink]="['/character-profile-update', 0]" [queryParams]="{is_mask: true}" i18n="@@userprofile.addMask">Add a mask</a>
           }
+          @if (canEditUserData()) {
+            <button type="button" class="button" (click)="showEditUserModal.set(true)" i18n="@@userprofile.editUser">Edit user</button>
+          }
           @if (isOwnProfile()) {
             <a routerLink="/settings" i18n="@@nav.settings">Settings</a>
             <a routerLink="/subscriptions" i18n="@@nav.subscriptions">Subscriptions</a>
+            <a routerLink="/my-playlists" i18n="@@userprofile.myPlaylists">My playlists</a>
             <a routerLink="/migration-list" i18n="@@userprofile.migrations">Migrations</a>
           }
         </div>
@@ -66,7 +70,7 @@
                   <div class="intd">
                     <div class="tclcon">
                       <a [routerLink]="['/character', char.id]">{{ char.name }}</a>
-                      @if (isOwnProfile()) {
+                      @if (canEditCharacterProfiles()) {
                         <a [routerLink]="['/character-profile-update', char.id]" class="edit-link" title="Edit profile" i18n-title="@@userprofile.editProfile"><i class="bi bi-pencil-square"></i></a>
                       }
                     </div>
@@ -116,7 +120,7 @@
                     <div class="intd">
                       <div class="tclcon">
                         <a [routerLink]="['/character', char.id]">{{ char.name }}</a>
-                        @if (isOwnProfile()) {
+                        @if (canEditCharacterProfiles()) {
                           <a [routerLink]="['/character-profile-update', char.id]" class="edit-link" title="Edit profile" i18n-title="@@userprofile.editProfile"><i class="bi bi-pencil-square"></i></a>
                         }
                       </div>
@@ -160,7 +164,7 @@
                     <div class="intd">
                       <div class="tclcon">
                         <a [routerLink]="['/mask', mask.id]">{{ mask.name }}</a>
-                        @if (isOwnProfile()) {
+                        @if (canEditMasks()) {
                           <a [routerLink]="['/character-profile-update', mask.id]" [queryParams]="{is_mask: true}" class="edit-link" title="Edit mask" i18n-title="@@userprofile.editMask"><i class="bi bi-pencil-square"></i></a>
                         }
                       </div>
@@ -179,4 +183,8 @@
   }
 </div>
 
+}
+
+@if (editUserId(); as userId) {
+  <app-user-edit-modal [userId]="userId" (saved)="onUserDataSaved()" (closed)="showEditUserModal.set(false)"></app-user-edit-modal>
 }

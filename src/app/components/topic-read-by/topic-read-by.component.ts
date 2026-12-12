@@ -1,10 +1,8 @@
-import { Component, inject, OnInit, OnDestroy, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, input, computed, ChangeDetectionStrategy } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { NotificationService } from '../../services/notification.service';
 import { UserShort } from '../../models/UserShort';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
 
 @Component({
   selector: 'app-topic-read-by',
@@ -13,22 +11,14 @@ import { takeUntil } from 'rxjs/operators';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
 })
-export class TopicReadByComponent implements OnInit, OnDestroy {
+export class TopicReadByComponent {
   private notificationService = inject(NotificationService);
-  private destroy$ = new Subject<void>();
 
-  users = signal<UserShort[]>([]);
+  topicId = input<number | undefined>();
 
-  ngOnInit() {
-    this.notificationService.topicViewersUpdate$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(event => {
-        this.users.set(event.data);
-      });
-  }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+  // The latest list may still belong to the topic the user just left.
+  users = computed<UserShort[]>(() => {
+    const update = this.notificationService.topicViewers();
+    return update && update.topic_id === this.topicId() ? update.data : [];
+  });
 }

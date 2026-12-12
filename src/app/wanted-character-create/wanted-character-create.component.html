@@ -12,12 +12,15 @@
   }
   <form #formEl class="container" (submit)="onSubmit($event)" (input)="scheduleAutosave()">
     <fieldset>
-      <legend style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+      <legend id="wanted-character-status-controls" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
 @if (initialData?.id) {
           @if (statusActive()) {
             <button type="button" class="button btn-deactivate" (click)="requestDeactivate()" i18n="@@common.deactivate">Deactivate</button>
           } @else {
             <button type="button" class="button btn-activate" (click)="activate()" i18n="@@common.activate">Activate</button>
+          }
+          @if (canDelete) {
+            <button type="button" class="button btn-deactivate topic-delete" (click)="deleteTopic.emit()" i18n="@@common.delete">Delete</button>
           }
         }
       </legend>

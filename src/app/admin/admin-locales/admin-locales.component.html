@@ -51,16 +51,13 @@
             @if (locale.is_installed && !isProtected(locale)) {
               <button type="button" (click)="confirmUninstall(locale)" i18n="@@admin.locales.uninstall">Uninstall</button>
             }
-            @if (needsReinstall(locale)) {
-              <button type="button" (click)="confirmReinstall(locale)" i18n="@@admin.locales.reinstall">Reinstall</button>
-            }
             @if (!locale.is_installed && !isProtected(locale)) {
               <button type="button" (click)="confirmDelete(locale)" i18n="@@admin.locales.delete">Delete</button>
             }
             @if (isProtected(locale)) {
               <span class="muted" i18n="@@admin.locales.defaultLocale">Default</span>
             }
-            @if (canReupload(locale)) {
+            @if (!isProtected(locale)) {
               <button type="button" (click)="openReupload(locale)" i18n="@@admin.locales.reupload">Reupload files</button>
             }
           </div>
@@ -105,22 +102,18 @@
     <div class="modal-content" (click)="$event.stopPropagation()">
       @if (pending.action === 'install') {
         <h2 i18n="@@admin.locales.installTitle">Install {{ pending.locale.human_name }}?</h2>
-        <p i18n="@@admin.locales.installWarning">This will commit the locale file to the repository and update the locale config. The frontend will be rebuilt, which may take several minutes.</p>
-      } @else if (pending.action === 'reinstall') {
-        <h2 i18n="@@admin.locales.reinstallTitle">Reinstall {{ pending.locale.human_name }}?</h2>
-        <p i18n="@@admin.locales.reinstallWarning">The locale file has changed since it was last installed. This will re-commit the current version and trigger a frontend rebuild.</p>
+        <p i18n="@@admin.locales.installWarning">Users will be able to choose this language in their settings. It takes effect on the next page load.</p>
       } @else if (pending.action === 'uninstall') {
         <h2 i18n="@@admin.locales.uninstallTitle">Uninstall {{ pending.locale.human_name }}?</h2>
-        <p i18n="@@admin.locales.uninstallWarning">This will remove the locale file from the repository and update the locale config. The frontend will be rebuilt, which may take several minutes.</p>
+        <p i18n="@@admin.locales.uninstallWarning">Users will no longer be able to choose this language. Those who use it will see the site in English.</p>
       } @else {
         <h2 i18n="@@admin.locales.deleteTitle">Delete {{ pending.locale.human_name }}?</h2>
-        <p i18n="@@admin.locales.deleteWarning">This will permanently delete the locale files from the server. This cannot be undone.</p>
+        <p i18n="@@admin.locales.deleteWarning">This will permanently delete the locale and this forum's translations for it. This cannot be undone.</p>
       }
       <div class="modal-actions">
         <button
           class="button button--confirm"
           [class.button--confirm-danger]="pending.action === 'uninstall' || pending.action === 'delete'"
-          [class.button--confirm-warning]="pending.action === 'reinstall'"
           (click)="confirmAction()"
           [disabled]="actionState() === 'loading' || actionState() === 'success'"
         >
@@ -131,8 +124,6 @@
             @default {
               @if (pending.action === 'install') {
                 <span i18n="@@admin.locales.install">Install</span>
-              } @else if (pending.action === 'reinstall') {
-                <span i18n="@@admin.locales.reinstall">Reinstall</span>
               } @else if (pending.action === 'uninstall') {
                 <span i18n="@@admin.locales.uninstall">Uninstall</span>
               } @else {

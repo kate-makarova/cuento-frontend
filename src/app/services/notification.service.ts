@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { PostCreatedEvent, TopicCreatedEvent, NotificationEvent, WebSocketEvent, TopicViewersUpdateEvent, UnreadNotificationsResponse, NotificationData, NotificationMention, NotificationReaction, NotificationDirectMessage, NotificationAiMessage, PostUpdatedEvent, DirectMessageCreatedEvent, ActiveUsersUpdateEvent, ActiveUsersActivityUpdateEvent, PanelReloadEvent, ReactionCreatedEvent, HealthUpdateEvent, UserRefreshRequiredEvent, DraftUpdatedEvent, AiMessageEvent, AiTaskDoneEvent, AiQueuePositionEvent, AiErrorEvent, PageChangedEvent, TopicFullEvent } from '../models/event';
+import { PostCreatedEvent, TopicCreatedEvent, NotificationEvent, WebSocketEvent, TopicViewersUpdateEvent, UnreadNotificationsResponse, NotificationData, NotificationMention, NotificationReaction, NotificationDirectMessage, NotificationAiMessage, PostUpdatedEvent, DirectMessageCreatedEvent, ActiveUsersUpdateEvent, ActiveUsersActivityUpdateEvent, PanelReloadEvent, ReactionCreatedEvent, ReactionDeletedEvent, HealthUpdateEvent, UserRefreshRequiredEvent, DraftUpdatedEvent, AiMessageEvent, AiTaskDoneEvent, AiQueuePositionEvent, AiErrorEvent, PageChangedEvent, TopicFullEvent } from '../models/event';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
 import { CharacterService } from './character.service';
@@ -32,8 +32,10 @@ export class NotificationService {
   private topicCreatedSubject = new Subject<TopicCreatedEvent>();
   public topicCreated$ = this.topicCreatedSubject.asObservable();
 
-  private topicViewersUpdateSubject = new Subject<TopicViewersUpdateEvent>();
-  public topicViewersUpdate$ = this.topicViewersUpdateSubject.asObservable();
+  // Kept as state, not a stream: the read-by block is re-created after the topic loads,
+  // which is usually after the server has already sent the list.
+  private topicViewersSignal = signal<TopicViewersUpdateEvent | null>(null);
+  public topicViewers = this.topicViewersSignal.asReadonly();
 
   private directMessageCreatedSubject = new Subject<DirectMessageCreatedEvent>();
   public directMessageCreated$ = this.directMessageCreatedSubject.asObservable();
@@ -49,6 +51,8 @@ export class NotificationService {
 
   private reactionCreatedSubject = new Subject<ReactionCreatedEvent>();
   public reactionCreated$ = this.reactionCreatedSubject.asObservable();
+  private reactionDeletedSubject = new Subject<ReactionDeletedEvent>();
+  public reactionDeleted$ = this.reactionDeletedSubject.asObservable();
 
   private topicFullSubject = new Subject<TopicFullEvent>();
   public topicFull$ = this.topicFullSubject.asObservable();
@@ -156,6 +160,8 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
           ...(response.system || []).map(n => ({ ...n, type: 'system' as const })),
           ...(response.absence_started || []).map(n => ({ ...n, type: 'absence_started' as const })),
           ...(response.ai_message || []).map(n => ({ ...n, type: 'ai_message' as const })),
+          ...(response.playlist_proposal || []).map(n => ({ ...n, type: 'playlist_proposal' as const })),
+          ...(response.playlist_added || []).map(n => ({ ...n, type: 'playlist_added' as const })),
         ]);
         this.gameNotificationsSignal.set([
           ...(response.game || []).map(n => ({ ...n, type: 'game' as const })),
@@ -186,7 +192,8 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
   }
 
   private isSystemGroup(n: NotificationData): boolean {
-    return n.type === 'system' || n.type === 'absence_started' || n.type === 'ai_message';
+    return n.type === 'system' || n.type === 'absence_started' || n.type === 'ai_message'
+      || n.type === 'playlist_proposal' || n.type === 'playlist_added';
   }
 
   private rebuildTriggers(response: UnreadNotificationsResponse): void {
@@ -530,7 +537,7 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
         }
         break;
       case 'topic_viewers_update':
-        this.topicViewersUpdateSubject.next(notification as TopicViewersUpdateEvent);
+        this.topicViewersSignal.set(notification as TopicViewersUpdateEvent);
         break;
       case 'direct_message_created':
         this.directMessageCreatedSubject.next(notification as DirectMessageCreatedEvent);
@@ -546,6 +553,9 @@ private systemNotificationsSignal = signal<NotificationData[]>([]);
         break;
       case 'reaction_created':
         this.reactionCreatedSubject.next(notification as ReactionCreatedEvent);
+        break;
+      case 'reaction_deleted':
+        this.reactionDeletedSubject.next(notification as ReactionDeletedEvent);
         break;
       case 'topic_full':
         this.topicFullSubject.next(notification as TopicFullEvent);

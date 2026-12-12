@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  position: relative;
+  margin: 0 0 1.75em;
+}
+
+:host::before {
+  content: '';
+  position: absolute;
+  left: calc(-1.5em - 6px);
+  top: 0.35em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+:host(.chronology-event-group)::before {
+  border-radius: 2px;
+}
+
+.chronology-event-date {
+  font-weight: bold;
+  opacity: 0.8;
+}
+
+.chronology-event-title {
+  margin: 0.2em 0;
+}
+
+.chronology-event-characters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 0.75em;
+  margin: 0 0 0.5em;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+
+.chronology-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin: 0.5em 0;
+}
+
+.chronology-group {
+  margin: 0.2em 0;
+}
+
+.chronology-group-header {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: bold;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chronology-group-content {
+  padding: 8px 10px;
+}
+
+.chronology-nested {
+  list-style: none;
+  margin: 1em 0 0;
+  padding: 0 0 0 1.5em;
+  border-left: 2px solid currentColor;
+}
+
+.chronology-group-empty {
+  opacity: 0.8;
+  font-style: italic;
+}

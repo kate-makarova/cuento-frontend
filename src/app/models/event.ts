@@ -110,10 +110,23 @@ export interface NotificationAiMessage {
   message_id: number;
 }
 
+/** Data of playlist_proposal and playlist_added: which playlist, and the character, wanted character or scene. */
+export interface NotificationPlaylist {
+  association_id: number;
+  playlist_id: number;
+  playlist_name: string;
+  entity_type: 'character' | 'wanted_character' | 'episode';
+  entity_id: number;
+  entity_name: string;
+  topic_id: number | null;
+  user_id: number;
+  user_name: string;
+}
+
 export interface NotificationData {
   id: number;
   user_id: number;
-  type: 'system' | 'game' | 'mention' | 'direct_message' | 'account_update' | 'reaction' | 'auto_archiving' | 'episode_status_change' | 'absence_started' | 'topic_subscriptions' | 'ai_message';
+  type: 'system' | 'game' | 'mention' | 'direct_message' | 'account_update' | 'reaction' | 'auto_archiving' | 'episode_status_change' | 'absence_started' | 'topic_subscriptions' | 'ai_message' | 'playlist_proposal' | 'playlist_added';
   title: string;
   message: string;
   date_created: string;
@@ -122,7 +135,7 @@ export interface NotificationData {
   mention: NotificationMention | null;
   game: NotificationGame | null;
   direct_message: NotificationDirectMessage | null;
-  data: NotificationMention | NotificationGame | NotificationDirectMessage | NotificationAccountUpdate | NotificationReaction | NotificationAutoArchiving | NotificationEpisodeStatusChange | NotificationAbsenceStarted | NotificationTopicSubscription | NotificationAiMessage | null;
+  data: NotificationMention | NotificationGame | NotificationDirectMessage | NotificationAccountUpdate | NotificationReaction | NotificationAutoArchiving | NotificationEpisodeStatusChange | NotificationAbsenceStarted | NotificationTopicSubscription | NotificationAiMessage | NotificationPlaylist | null;
 }
 
 export interface NotificationEvent {
@@ -143,11 +156,14 @@ export interface UnreadNotificationsResponse {
   absence_started?: NotificationData[];
   topic_subscriptions?: NotificationData[];
   ai_message?: NotificationData[];
+  playlist_proposal?: NotificationData[];
+  playlist_added?: NotificationData[];
 }
 
 export interface TopicViewersUpdateEvent {
   type: 'topic_viewers_update';
   msg_id?: number;
+  topic_id: number;
   data: UserShort[];
 }
 
@@ -183,6 +199,16 @@ export interface PanelReloadEvent {
   type: 'panel_reload';
   msg_id?: number;
   panel_name: string;
+}
+
+export interface ReactionDeletedEvent {
+  type: 'reaction_deleted';
+  msg_id?: number;
+  data: {
+    post_id: number;
+    reaction_id: number;
+    user_id: number;
+  };
 }
 
 export interface ReactionCreatedEvent {
@@ -276,4 +302,4 @@ export interface PongEvent {
   msg_id?: number;
 }
 
-export type WebSocketEvent = TopicCreatedEvent | PostCreatedEvent | PostUpdatedEvent | NotificationEvent | TopicViewersUpdateEvent | DirectMessageCreatedEvent | ActiveUsersUpdateEvent | ActiveUsersActivityUpdateEvent | PanelReloadEvent | ReactionCreatedEvent | HealthUpdateEvent | UserRefreshRequiredEvent | DraftUpdatedEvent | AiMessageEvent | AiTaskDoneEvent | AiQueuePositionEvent | AiErrorEvent | PageChangedEvent | PongEvent | TopicFullEvent;
+export type WebSocketEvent = TopicCreatedEvent | PostCreatedEvent | PostUpdatedEvent | NotificationEvent | TopicViewersUpdateEvent | DirectMessageCreatedEvent | ActiveUsersUpdateEvent | ActiveUsersActivityUpdateEvent | PanelReloadEvent | ReactionCreatedEvent | ReactionDeletedEvent | HealthUpdateEvent | UserRefreshRequiredEvent | DraftUpdatedEvent | AiMessageEvent | AiTaskDoneEvent | AiQueuePositionEvent | AiErrorEvent | PageChangedEvent | PongEvent | TopicFullEvent;

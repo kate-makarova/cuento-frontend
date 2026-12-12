@@ -4,6 +4,7 @@ import { AuthService } from './services/auth.service';
 import {HomeComponent} from './home/home.component';
 import {ViewforumComponent} from './viewforum/viewforum.component';
 import {ViewtopicComponent} from './viewtopic/viewtopic.component';
+import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import {DirectChatComponent} from './direct-chat/direct-chat.component';
 import {AiChatComponent} from './ai-chat/ai-chat.component';
 import {UserProfileComponent} from './user-profile/user-profile.component';
@@ -137,6 +138,7 @@ export const routes: Routes = [
   },
   {
     path: 'episode-create',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./episode-create/episode-create.component').then(m => m.EpisodeCreateComponent),
     title: 'Create Scene',
     data: { pageId: 'pun-create-episode' }
@@ -162,6 +164,7 @@ export const routes: Routes = [
   {
     path: 'viewtopic/:id',
     component: ViewtopicComponent,
+    canDeactivate: [unsavedChangesGuard],
     data: { pageId: 'pun-viewtopic' }
   },
   {
@@ -205,6 +208,37 @@ export const routes: Routes = [
     component: CharacterListComponent,
     title: 'Character List',
     data: { pageId: 'pun-character-list' }
+  },
+  {
+    path: 'faction/:id',
+    loadComponent: () => import('./faction-page/faction-page.component').then(m => m.FactionPageComponent),
+    title: 'Faction',
+    data: { pageId: 'pun-faction' }
+  },
+  {
+    path: 'chronologies',
+    loadComponent: () => import('./chronology-list/chronology-list.component').then(m => m.ChronologyListComponent),
+    title: 'Chronologies',
+    data: { pageId: 'pun-chronology-list' }
+  },
+  {
+    path: 'my-playlists',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('./my-playlists/my-playlists.component').then(m => m.MyPlaylistsComponent),
+    title: 'My playlists',
+    data: { pageId: 'pun-my-playlists' }
+  },
+  {
+    path: 'playlist/:id',
+    loadComponent: () => import('./playlist-page/playlist-page.component').then(m => m.PlaylistPageComponent),
+    title: 'Playlist',
+    data: { pageId: 'pun-playlist' }
+  },
+  {
+    path: 'chronology/:id',
+    loadComponent: () => import('./chronology-timeline/chronology-timeline.component').then(m => m.ChronologyTimelineComponent),
+    title: 'Chronology',
+    data: { pageId: 'pun-chronology' }
   },
   {
     path: 'character-field-list/:field',
@@ -316,6 +350,7 @@ export const routes: Routes = [
   },
   {
     path: 'character-profile-update/:id',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./character-profile-edit/character-profile-edit.component').then(m => m.CharacterProfileEditComponent),
     title: 'Update Character Profile',
     data: { pageId: 'pun-character-profile-update' }
@@ -466,11 +501,6 @@ export const routes: Routes = [
         path: 'frontend-templates',
         loadComponent: () => import('./admin/admin-frontend-templates/admin-frontend-templates.component').then(m => m.AdminFrontendTemplatesComponent),
         title: 'Admin - Custom Templates'
-      },
-      {
-        path: 'frontend-templates/component',
-        loadComponent: () => import('./admin/admin-component-template/admin-component-template.component').then(m => m.AdminComponentTemplateComponent),
-        title: 'Admin - Component Template'
       },
       {
         path: 'frontend-templates/component-default',

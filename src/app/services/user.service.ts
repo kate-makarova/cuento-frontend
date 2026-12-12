@@ -2,7 +2,7 @@ import { Injectable, signal, inject, effect } from '@angular/core';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
 import { UserShort } from '../models/UserShort';
-import { UserProfileResponse, UpdateSettingsRequest, User, UpdateSettingsResponse, UserListItem } from '../models/User';
+import { UserProfileResponse, UpdateSettingsRequest, User, UpdateSettingsResponse, UserListItem, UserDataUpdate } from '../models/User';
 import { Observable, from } from 'rxjs';
 import { map, switchMap, tap } from 'rxjs/operators';
 
@@ -57,6 +57,11 @@ export class UserService {
 
   loadUserProfile(userId: number) {
     return this.apiService.get<UserProfileResponse>(`user/profile/${userId}`);
+  }
+
+  /** Edits another user's data; needs edit_others_user_data. */
+  updateUserData(userId: number, update: UserDataUpdate) {
+    return this.apiService.post<{ message: string }>(`user/update/${userId}`, update);
   }
 
   loadUserList(): void {

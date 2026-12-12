@@ -1,43 +1,32 @@
 # Custom Templates
 
-The custom template system allows overriding the HTML template of specific Angular components **at build time**, without modifying the default templates that live in the repository. This is used to produce site-specific builds (e.g. cuento.ca) while keeping the generic defaults intact.
+Forum admins can replace the HTML template of specific Angular components from the admin panel (Admin → Custom Templates). The replacement is compiled **in the visitor's browser**, so publishing needs no build or deploy, and the templates live only in the forum's database.
 
 ## How it works
 
-`npm run build` runs `node custom-templates.plugin.mjs` instead of `ng build` directly.
+1. **Save** stores a version in the `custom_templates` table. The admin editor first compiles the template in the browser (`ComponentTemplateService.findError`) and refuses to save one with a syntax error. Saving over the published version creates a new version: the live site only changes on publish.
+2. **Publish** marks one version active (`is_active`, in a transaction) and clears the backend's cached script. **Unpublish** reverts the component to its default.
+3. `index.html` loads `<script defer src="/api/frontend-templates/runtime.js">` (public endpoint). It sets `window.__cuentoRuntimeTemplates = { "<key>": "<template html>", ... }` with the published templates. It is cached for 60 s and then revalidated in the background (`stale-while-revalidate`), so a returning visitor may see the previous template for one more page load.
+4. `main.ts` reads that object. When it is empty nothing else happens. Otherwise it loads `@angular/compiler` (a lazy chunk, ~140 KB gzipped) and compiles the header before bootstrap (it is on every page); the other components compile the first time they render.
+5. A custom template is compiled as a **subclass of the default component** with the same selector and `imports`, so it has exactly the default component's properties, methods, inputs and outputs. If it fails to compile, the default renders and an error is logged.
+6. Call sites render components through slots: `<ng-container appEpisodeHeader [episode]="..." (statusChanged)="...">` (components with inputs/outputs) or `<ng-container *ngComponentOutlet="headerComponent" />` (header, footer statistics). The slot creates the default or the custom component in its place, so the DOM is the same as before.
 
-The plugin:
-1. Reads `src/environments/custom_templates.json` (not committed — site-specific, gitignored).
-2. For each entry, copies the custom template file over the default `.html` file, saving a `.bak` of the original.
-3. Runs `ng build` (any extra CLI args are forwarded).
-4. Restores all original templates from their `.bak` files, regardless of whether the build succeeded.
+The default templates ship with the build under `/template-defaults/<key>/<key>.component.html` (see `angular.json` assets); the admin editor loads them from there. `ng serve` loads `runtime.js` through the dev proxy, so custom templates published on the local backend show up in development too.
 
-`ng serve` (dev mode) is **not** affected — it always uses the default templates.
+Code: `src/app/runtime-templates/runtime-templates.ts` (frontend), `cuento-backend/src/Services/frontend_templates.go` (registry, publish, script cache).
 
-## Configuration file
+### Things to know when writing a template
 
-`src/environments/custom_templates.json` — array of substitution rules:
-
-```json
-[
-  {
-    "default_template": "src/app/components/header/header.component.html",
-    "template": "src/app/components/header/header.custom.component.html"
-  },
-  {
-    "default_template": "src/app/components/category/category.component.html",
-    "template": "src/app/components/category/category.custom.component.html"
-  }
-]
-```
-
-If the file does not exist, the build runs normally with no substitutions.
+- Only syntax errors are caught when saving. Mistakes such as calling a method the component does not have surface only when the component renders.
+- An unclosed `{{` is not an error in Angular: it renders as literal text.
+- The backend sanitizes templates on save (e.g. `data-*` attributes are removed, links get `rel="nofollow"`).
+- Text inside `i18n="@@id"` blocks is translated by its id. If you change the placeholders (`{{ }}`) inside such a block, other languages silently fall back to your text.
 
 ## Available custom templates
 
-### Header — `src/app/components/header/header.custom.component.html`
+### Header (`header`)
 
-Overrides `header.component.html`. The template belongs to `HeaderComponent` and has access to all its public properties:
+Replaces `header.component.html`. The template belongs to `HeaderComponent` and has access to all its public properties:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -54,9 +43,9 @@ Available directives and child components that must be declared in `HeaderCompon
 
 The `#header-widget-panel` element with `[innerHTML]="headerPanelHtml()"` and `appRouterLinks` is the standard container for the backend-rendered widget panel. Keep this element in the custom template so widgets and panel reloads work correctly.
 
-### Category — `src/app/components/category/category.custom.component.html`
+### Category (`category`)
 
-Overrides `category.component.html`. The template belongs to `CategoryComponent` and receives the category data via an `@Input`:
+Replaces `category.component.html`. The template belongs to `CategoryComponent` and receives the category data via an `@Input`:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -71,9 +60,9 @@ Overrides `category.component.html`. The template belongs to `CategoryComponent`
 | `category.subforums[].show_last_topic` | `boolean` | Whether to link last topic or last post |
 
 
-### Footer statistics — `src/app/components/footer-statistics/footer-statistics.custom.component.html`
+### Footer statistics (`footer-statistics`)
 
-Overrides `footer-statistics.component.html`. The template belongs to `FooterStatisticsComponent` and has access to:
+Replaces `footer-statistics.component.html`. The template belongs to `FooterStatisticsComponent` and has access to:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -88,9 +77,9 @@ Overrides `footer-statistics.component.html`. The template belongs to `FooterSta
 
 Available imports declared in `FooterStatisticsComponent`: `RouterLink`.
 
-### Episode header — `src/app/components/episode-header/episode-header.custom.component.html`
+### Episode header (`episode-header`)
 
-Overrides `episode-header.component.html`. The template belongs to `EpisodeHeaderComponent` and has access to:
+Replaces `episode-header.component.html`. The template belongs to `EpisodeHeaderComponent` and has access to:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -108,11 +97,11 @@ Overrides `episode-header.component.html`. The template belongs to `EpisodeHeade
 | `customFields` | `{fieldMachineName, fieldName, fieldValue, type}[]` | Processed custom fields, sorted by order |
 | `getField(machineName)` | method | Returns a single custom field by machine name, or `undefined`. Use with `@if (getField('x'); as field)` to conditionally render a specific field. |
 
-Available imports declared in `EpisodeHeaderComponent`: `RouterLink`, `FieldDisplayComponent` (`app-field-display`), `CommonModule`.
+Available imports declared in `EpisodeHeaderComponent`: `RouterLink`, `FieldDisplayComponent` (`app-field-display`), `CroppedImageFieldComponent`, `EpisodeActionsModalComponent`.
 
-### Wanted character card — `src/app/components/wanted-character-card/wanted-character-card.custom.component.html`
+### Wanted character card (`wanted-character-card`)
 
-Overrides `wanted-character-card.component.html`. The template belongs to `WantedCharacterCardComponent` and renders a single card in the wanted character list card view. Has access to:
+Replaces `wanted-character-card.component.html`. The template belongs to `WantedCharacterCardComponent` and renders a single card in the wanted character list card view. Has access to:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -134,11 +123,11 @@ Overrides `wanted-character-card.component.html`. The template belongs to `Wante
 | `(claim)` | output | Emit to claim the wanted character |
 | `(revoke)` | output | Emit to revoke the active claim |
 
-Available imports declared in `WantedCharacterCardComponent`: `RouterLink`, `CommonModule`, `DatePipe`, `FieldDisplayComponent` (`app-field-display`), `UserInfoComponent` (`app-user-info`).
+Available imports declared in `WantedCharacterCardComponent`: `RouterLink`, `FieldDisplayComponent` (`app-field-display`), `UserInfoComponent` (`app-user-info`).
 
-### Character header — `src/app/components/character-sheet-header/character-sheet-header.custom.component.html`
+### Character header (`character-sheet-header`)
 
-Overrides `character-sheet-header.component.html`. The template belongs to `CharacterSheetHeaderComponent` and has access to:
+Replaces `character-sheet-header.component.html`. The template belongs to `CharacterSheetHeaderComponent` and has access to:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -160,11 +149,11 @@ Overrides `character-sheet-header.component.html`. The template belongs to `Char
 | `deactivateCharacter()` | method | Admin: deactivate an active character |
 | `moveToPending()` | method | Admin: move character back to pending |
 
-Available imports declared in `CharacterSheetHeaderComponent`: `CommonModule`, `FieldDisplayComponent` (`app-field-display`).
+Available imports declared in `CharacterSheetHeaderComponent`: `RouterLink`, `FieldDisplayComponent` (`app-field-display`).
 
-### Wanted character header — `src/app/components/wanted-character-header/wanted-character-header.custom.component.html`
+### Wanted character header (`wanted-character-header`)
 
-Overrides `wanted-character-header.component.html`. The template belongs to `WantedCharacterHeaderComponent` and has access to:
+Replaces `wanted-character-header.component.html`. The template belongs to `WantedCharacterHeaderComponent` and has access to:
 
 | Binding | Type | Description |
 |---|---|---|
@@ -180,13 +169,11 @@ Overrides `wanted-character-header.component.html`. The template belongs to `Wan
 | `getField(machineName)` | method | Returns a single custom field by machine name, or `undefined` |
 | `factionsHeader` | `string` | Label for the factions block (from faction setting name, or `'Factions'`) |
 
-Available imports declared in `WantedCharacterHeaderComponent`: `CommonModule`, `DatePipe`, `RouterLink`, `FieldDisplayComponent` (`app-field-display`).
+Available imports declared in `WantedCharacterHeaderComponent`: `RouterLink`, `FieldDisplayComponent` (`app-field-display`).
 
-## Adding a new custom template
+## Adding a new overridable component
 
-1. Create a `*.custom.component.html` file alongside the default template, following the naming convention `<name>.custom.component.html` (e.g. `header.custom.component.html`, not `header.component.custom.html`).
-2. Write a valid Angular template — it will be compiled as the template of the existing component class, so it must only use bindings and directives that component declares or imports.
-3. Add an entry to `src/environments/custom_templates.json`.
-4. The next `npm run build` will use the custom template.
-
-The default template is never modified in the repository. `*.custom.component.html` files **are** committed and tracked.
+1. In the component file, move the decorator's `imports` into an exported `<NAME>_IMPORTS` constant and export a `<NAME>_OVERRIDABLE: OverridableComponent = { key, base, imports }` descriptor. `key` must be the component's directory name.
+2. If the component has inputs or outputs, add a slot directive next to it (see `wanted-character-card-slot.directive.ts`) and use it at the call sites; otherwise render it with `NgComponentOutlet` and `overridableComponent(<NAME>_OVERRIDABLE)`.
+3. Add the descriptor to `OVERRIDABLE_BY_KEY` in `services/component-template.service.ts` (admin validation) and the component's directory to the `template-defaults` glob in `angular.json`.
+4. Add an entry to `Services.FrontendComponents` in the backend (same key) with a description key in the backend locales.

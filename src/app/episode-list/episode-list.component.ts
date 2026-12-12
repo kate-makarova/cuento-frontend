@@ -1,5 +1,6 @@
-import {Component, computed, inject, OnInit, signal, ChangeDetectionStrategy} from '@angular/core';
-import {ActivatedRoute, Router, RouterLink} from '@angular/router';
+import {Component, computed, DestroyRef, inject, OnInit, signal, ChangeDetectionStrategy} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ActivatedRoute, ParamMap, Router, RouterLink} from '@angular/router';
 import {EpisodeFilterRequest} from '../models/Episode';
 import {CharacterShort} from '../models/Character';
 import {FieldTemplate} from '../models/FieldTemplate';
@@ -19,6 +20,21 @@ const FIXED_COLUMNS = [
   { key: 'last_post_date', label: $localize`:@@episodelist.dateLastPost:Last Post Date` },
   { key: 'characters', label: $localize`:@@episodelist.characters:Characters` }];
 
+const DEFAULT_COLUMNS = ['name', 'subforum_name', 'topic_status', 'last_post_date', 'characters'];
+
+// Order-independent key of a set of query params, to recognise the URL this component wrote itself.
+function paramsKey(entries: [string, string][]): string {
+  return entries.map(([k, v]) => `${k}=${v}`).sort().join('&');
+}
+
+function list(value: string | null): string[] {
+  return value ? value.split(',').filter(v => v !== '') : [];
+}
+
+function idList(value: string | null): number[] {
+  return list(value).map(Number).filter(n => !isNaN(n));
+}
+
 @Component({
   selector: 'app-episode-list',
   host: { class: 'pun-page' },
@@ -35,6 +51,9 @@ export class EpisodeListComponent implements OnInit {
   private factionSettingService = inject(FactionSettingService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+  // Key of the query params this component last wrote, so its own navigation does not reload the list.
+  private writtenParamsKey: string | null = null;
 
   protected currentPage: number = 1;
   protected totalPages: number = 1;
@@ -61,7 +80,7 @@ export class EpisodeListComponent implements OnInit {
   protected autocompleteOptions: Record<string, string[]> = {};
   private autocompleteTimers: Record<string, any> = {};
 
-  protected visibleColumns = signal<string[]>(['name', 'subforum_name', 'topic_status', 'last_post_date', 'characters']);
+  protected visibleColumns = signal<string[]>(DEFAULT_COLUMNS);
 
   protected allColumns = computed(() => [
     ...FIXED_COLUMNS,
@@ -88,51 +107,40 @@ export class EpisodeListComponent implements OnInit {
   public ngOnInit(): void {
     this.characterSearchTerms.pipe(
       debounceTime(300),
-      distinctUntilChanged()
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(term => {
       this.characterService.loadShortCharacterList(term);
     });
 
-    const params = this.route.snapshot.queryParamMap;
+    this.route.queryParamMap.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(params => this.onQueryParams(params));
+  }
 
-    const subforums = params.get('subforums');
-    if (subforums) {
-      this.selectedSubforums = subforums.split(',').map(Number).filter(n => !isNaN(n));
+  // The URL is the source of truth for filters, page, order and columns: any change to it,
+  // including links to this page while it is open, reloads the list.
+  private onQueryParams(params: ParamMap): void {
+    if (paramsKey(params.keys.map(k => [k, params.get(k)!])) === this.writtenParamsKey) {
+      return;
     }
 
-    const factions = params.get('factions');
-    if (factions) {
-      this.selectedFactions = factions.split(',').map(Number).filter(n => !isNaN(n));
-    }
+    this.selectedSubforums = idList(params.get('subforums'));
+    this.selectedFactions = idList(params.get('factions'));
+    this.currentPage = parseInt(params.get('page') ?? '', 10) || 1;
+    this.order.set(list(params.get('order')));
+    this.visibleColumns.set(params.has('columns') ? list(params.get('columns')) : DEFAULT_COLUMNS);
 
-    const page = params.get('page');
-    if (page) {
-      this.currentPage = parseInt(page, 10) || 1;
+    const characterIds = idList(params.get('characters'));
+    if (characterIds.length === 0) {
+      this.selectedCharacters = [];
+      this.applyFilters();
+      return;
     }
-
-    const orderParam = params.get('order');
-    if (orderParam) {
-      this.order.set(orderParam.split(','));
-    }
-
-    const columnsParam = params.get('columns');
-    if (columnsParam) {
-      this.visibleColumns.set(columnsParam.split(','));
-    }
-
-    const characterIds = params.get('characters');
-    if (characterIds) {
-      const ids = characterIds.split(',').map(Number).filter(n => !isNaN(n));
-      if (ids.length > 0) {
-        forkJoin(ids.map(id => this.characterService.loadCharacter(id))).subscribe(characters => {
-          this.selectedCharacters = characters.map(c => ({ id: c.id, name: c.name, avatar: c.avatar ?? '' }));
-          this.applyFilters();
-        });
-        return;
-      }
-    }
-
-    this.applyFilters();
+    forkJoin(characterIds.map(id => this.characterService.loadCharacter(id))).subscribe(characters => {
+      this.selectedCharacters = characters.map(c => ({ id: c.id, name: c.name, avatar: c.avatar ?? '' }));
+      this.applyFilters();
+    });
   }
 
   protected isSubforumSelected(id: number): boolean {
@@ -276,6 +284,7 @@ export class EpisodeListComponent implements OnInit {
     }
     queryParams['columns'] = this.visibleColumns().join(',');
 
+    this.writtenParamsKey = paramsKey(Object.entries(queryParams).map(([k, v]) => [k, String(v)]));
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams,

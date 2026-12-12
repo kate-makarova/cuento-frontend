@@ -16,3 +16,8 @@ export interface SmileCategoryWithSmiles {
   name: string;
   smiles: Smile[];
 }
+
+export interface SmileTree {
+  categories: SmileCategoryWithSmiles[];
+  uploaded: Smile[];
+}

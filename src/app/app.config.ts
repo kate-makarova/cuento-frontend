@@ -1,10 +1,9 @@
-import { ApplicationConfig, provideZoneChangeDetection, LOCALE_ID } from '@angular/core';
+import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { authInterceptor } from './auth.interceptor';
-import { LOCALES, DEFAULT_LOCALE } from '../locale_config';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -12,12 +11,5 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled' })),
     provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
     provideAnimations(),
-    {
-      provide: LOCALE_ID,
-      useFactory: () => {
-        const stored = localStorage.getItem('locale');
-        return LOCALES.find(d => d.code === stored)?.code ?? DEFAULT_LOCALE;
-      }
-    }
   ]
 };

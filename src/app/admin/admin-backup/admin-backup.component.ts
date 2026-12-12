@@ -5,6 +5,7 @@ import { ApiService } from '../../services/api.service';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { AuthService } from '../../services/auth.service';
 import { environment } from '../../../environments/environment';
+import { saveBlob } from '../../utils/save-blob';
 
 type DownloadState = 'idle' | 'loading' | 'error';
 type RestoreState = 'idle' | 'loading' | 'success' | 'error';
@@ -123,35 +124,18 @@ export class AdminBackupComponent implements OnInit {
   }
 
   downloadGDriveFile(fileId: string, filename: string) {
-    const token = this.authService.authToken();
-    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
-    this.http.get(`${environment.apiUrl}/admin/backup/gdrive/download/${fileId}`, { headers, responseType: 'blob' }).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
+    this.apiService.getBlob(`admin/backup/gdrive/download/${fileId}`).subscribe({
+      next: (blob) => saveBlob(blob, filename),
       error: () => alert($localize`:@@admin.backup.gdriveDownloadError:Failed to download backup file.`),
     });
   }
 
   downloadBackup() {
     this.downloadState.set('loading');
-    const token = this.authService.authToken();
-    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
-
-    this.http.get(`${environment.apiUrl}/admin/backup`, { headers, responseType: 'blob' }).subscribe({
+    this.apiService.getBlob('admin/backup').subscribe({
       next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
         const date = new Date().toISOString().slice(0, 19).replace(/[:T]/g, (c) => c === 'T' ? '_' : '-');
-        a.href = url;
-        a.download = `backup_${date}.sql`;
-        a.click();
-        URL.revokeObjectURL(url);
+        saveBlob(blob, `backup_${date}.sql`);
         this.downloadState.set('idle');
       },
       error: () => this.downloadState.set('error'),

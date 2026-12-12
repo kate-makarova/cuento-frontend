@@ -1,0 +1,28 @@
+<div class="chronology-list">
+  @if (canCreate()) {
+    <button type="button" class="button chronology-create" (click)="showCreate.set(true)" i18n="@@chronologyList.create">Create chronology</button>
+  }
+
+  @if (loaded() && items().length === 0) {
+    <p class="chronology-list-empty" i18n="@@chronologyList.empty">No chronologies yet.</p>
+  }
+
+  <ul class="chronology-list-items">
+    @for (item of items(); track item.id) {
+      <li>
+        <a [routerLink]="['/chronology', item.id]">{{ item.title }}</a>
+        @if (factionId() === null && item.faction_id !== null) {
+          — <a class="chronology-list-faction" [routerLink]="['/faction', item.faction_id]">{{ item.faction_name }}</a>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (hasMore()) {
+    <button type="button" class="button chronology-load-more" (click)="loadMore()" i18n="@@chronologyList.loadMore">Load more</button>
+  }
+
+  @if (showCreate()) {
+    <app-chronology-form-modal [factionId]="factionId()" (saved)="onCreated($event)" (closed)="showCreate.set(false)" />
+  }
+</div>

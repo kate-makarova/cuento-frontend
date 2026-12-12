@@ -3,7 +3,11 @@ import { BbToolbarComponent } from './bb-toolbar.component';
 import { ApiService } from '../../services/api.service';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { AuthService } from '../../services/auth.service';
-import { signal } from '@angular/core';
+import { signal, computed } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, Subject, throwError } from 'rxjs';
+import { Smile, SmileTree } from '../../models/Smile';
+import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
 
 // Minimal stubs so the component can be instantiated without a real backend.
 const mockAuthService = {
@@ -225,5 +229,464 @@ describe('BbToolbarComponent – textarea mode', () => {
   it('does nothing when no textarea is set', () => {
     component.textarea = null;
     expect(() => component.insertTag('b')).not.toThrow();
+  });
+});
+
+describe('BbToolbarComponent – forbidden tags and input events', () => {
+  let component: BbToolbarComponent;
+  let fixture: ComponentFixture<BbToolbarComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, HttpClientTestingModule],
+      providers: [{ provide: AuthService, useValue: mockAuthService }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    component = fixture.componentInstance;
+    component.editor = null;
+  });
+
+  function buttonTitles(): string[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('span[title]') as NodeListOf<HTMLElement>).map(el => el.title);
+  }
+
+  it('shows code, video, audio and spoiler buttons by default', () => {
+    fixture.detectChanges();
+    expect(buttonTitles()).toEqual(jasmine.arrayContaining(['Code', 'Video', 'Audio', 'Spoiler']));
+  });
+
+  it('hides the buttons of forbidden tags', () => {
+    component.forbiddenTags = ['code', 'video', 'audio', 'spoiler'];
+    fixture.detectChanges();
+    const titles = buttonTitles();
+    for (const title of ['Code', 'Video', 'Audio', 'Spoiler']) {
+      expect(titles).not.toContain(title);
+    }
+    expect(titles).toContain('Bold');
+  });
+
+  it('fires an input event when it inserts a tag', () => {
+    const textarea = makeTextarea('hello', 0, 5);
+    const onInput = jasmine.createSpy('input');
+    textarea.addEventListener('input', onInput);
+    component.textarea = textarea;
+    fixture.detectChanges();
+
+    component.insertTag('b');
+
+    expect(textarea.value).toBe('[b]hello[/b]');
+    expect(onInput).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('BbToolbarComponent – uploaded smiles', () => {
+  let fixture: ComponentFixture<BbToolbarComponent>;
+  let component: BbToolbarComponent;
+  let tree: SmileTree;
+  let api: {
+    get: jasmine.Spy;
+    postForm: jasmine.Spy;
+  };
+  const currentUser = signal<{ id: number } | null>(null);
+
+  const adminSmile: Smile = { id: 1, text_form: ':)', url: 'https://x/admin.png', category: null };
+  const ownSmile: Smile = { id: 7, text_form: '', url: 'https://x/own.png', category: null };
+
+  function setup(loggedIn: boolean) {
+    currentUser.set(loggedIn ? { id: 2 } : null);
+    tree = {
+      categories: [{ id: 1, name: 'Faces', smiles: [adminSmile] }],
+      uploaded: loggedIn ? [ownSmile] : [],
+    };
+    api.get.and.callFake((endpoint: string) => endpoint === 'smiles' ? of(tree) : of({ message: 'Smile deleted' }));
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.toggleArea('smile');
+    fixture.detectChanges();
+  }
+
+  function el(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function categoryNames(): string[] {
+    return Array.from(el().querySelectorAll('.smile-category-name')).map(n => n.textContent!.trim());
+  }
+
+  function uploadedSmileUrls(): string[] {
+    return Array.from(el().querySelectorAll('.uploaded-smile img')).map(img => (img as HTMLImageElement).getAttribute('src')!);
+  }
+
+  function selectFile(file: File) {
+    const input = el().querySelector('.uploaded-smiles input[type=file]') as HTMLInputElement;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function spinnerShown(): boolean {
+    return el().querySelector('.uploaded-smile-loading') !== null;
+  }
+
+  /** Polls until the condition holds; image loading is a real browser event that zone stability does not track. */
+  async function waitFor(condition: () => boolean) {
+    for (let i = 0; i < 100 && !condition(); i++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      fixture.detectChanges();
+    }
+  }
+
+  function errorText(): string | undefined {
+    return el().querySelector('.uploaded-smile-error')?.textContent?.trim();
+  }
+
+  beforeEach(async () => {
+    api = {
+      get: jasmine.createSpy('get'),
+      postForm: jasmine.createSpy('postForm'),
+    };
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, HttpClientTestingModule],
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: AuthService, useValue: { currentUser, authToken: signal(null), isAuthenticated: computed(() => !!currentUser()?.id) } },
+      ],
+    }).compileComponents();
+  });
+
+  it('renders the uploaded smiles category last, with only the user\'s own smiles', () => {
+    setup(true);
+
+    expect(categoryNames()).toEqual(['Faces', 'Uploaded smiles']);
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('does not render the uploaded smiles category for guests', () => {
+    setup(false);
+
+    expect(categoryNames()).toEqual(['Faces']);
+    expect(el().querySelector('.uploaded-smiles')).toBeNull();
+  });
+
+  it('shows a loader while uploading, then replaces it with the new smile once its image loads', async () => {
+    setup(true);
+    // A 1x1 PNG, so the image really loads in the test browser.
+    const uploaded: Smile = {
+      id: 8, text_form: '', category: null,
+      url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    };
+    const response = new Subject<Smile>();
+    api.postForm.and.returnValue(response);
+
+    selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
+
+    expect(spinnerShown()).toBeTrue();
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+
+    response.next(uploaded);
+    response.complete();
+    await waitFor(() => !spinnerShown());
+
+    expect(spinnerShown()).toBeFalse();
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url, uploaded.url]);
+    expect(errorText()).toBeUndefined();
+  });
+
+  it('rejects a file over 512 KB without uploading it', () => {
+    setup(true);
+
+    selectFile(new File([new Uint8Array(512 * 1024 + 1)], 'big.png', { type: 'image/png' }));
+
+    expect(api.postForm).not.toHaveBeenCalled();
+    expect(errorText()).toBe('Smile image must be at most 512 KB.');
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('explains when the smile limit is reached', () => {
+    setup(true);
+    api.postForm.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
+
+    expect(errorText()).toContain('limit of uploaded smiles');
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('shows a generic error when the upload fails', () => {
+    setup(true);
+    api.postForm.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
+
+    expect(errorText()).toBe('Failed to upload the smile.');
+    expect(spinnerShown()).toBeFalse();
+  });
+
+  it('removes a smile after deleting it', () => {
+    setup(true);
+
+    (el().querySelector('.uploaded-smile-delete') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(api.get).toHaveBeenCalledWith(`smile/delete/${ownSmile.id}`);
+    expect(uploadedSmileUrls()).toEqual([]);
+  });
+});
+
+describe('BbToolbarComponent – audio', () => {
+  let fixture: ComponentFixture<BbToolbarComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, HttpClientTestingModule],
+      providers: [{ provide: AuthService, useValue: mockAuthService }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    fixture.componentInstance.editor = null;
+    fixture.detectChanges();
+  });
+
+  function pickAudio(source: string, url: string) {
+    const area: HTMLElement = fixture.nativeElement.querySelector('#audio-area');
+    const select = area.querySelector<HTMLSelectElement>('app-audio-source-picker select')!;
+    select.value = source;
+    select.dispatchEvent(new Event('change'));
+    const input = area.querySelector<HTMLInputElement>('app-audio-source-picker input')!;
+    input.value = url;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    area.querySelector<HTMLButtonElement>('app-audio-source-picker button')!.click();
+    fixture.detectChanges();
+  }
+
+  for (const [source, expected] of [
+    ['', '[audio]https://example.com/a.mp3[/audio]'],
+    ['soundcloud', '[audio source_site=soundcloud]https://example.com/a.mp3[/audio]'],
+  ]) {
+    it(`inserts ${expected} at the cursor through the audio picker`, () => {
+      const ta = makeTextarea('ab', 1, 1);
+      fixture.componentInstance.textarea = ta;
+      fixture.componentInstance.toggleArea('audio');
+      fixture.detectChanges();
+
+      pickAudio(source, 'https://example.com/a.mp3');
+
+      expect(ta.value).toBe(`a${expected}b`);
+      expect(fixture.nativeElement.querySelector('#audio-area')).toBeNull();
+    });
+  }
+
+  it('closes the audio area without inserting when the link is empty', () => {
+    const ta = makeTextarea('ab', 1, 1);
+    fixture.componentInstance.textarea = ta;
+    fixture.componentInstance.toggleArea('audio');
+    fixture.detectChanges();
+
+    pickAudio('', '');
+
+    expect(ta.value).toBe('ab');
+    expect(fixture.nativeElement.querySelector('#audio-area')).toBeNull();
+  });
+});
+
+describe('BbToolbarComponent – tooltip', () => {
+  let component: BbToolbarComponent;
+  let fixture: ComponentFixture<BbToolbarComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BbToolbarComponent, WysiwygDocEditorComponent, HttpClientTestingModule],
+      providers: [{ provide: AuthService, useValue: mockAuthService }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BbToolbarComponent);
+    component = fixture.componentInstance;
+    component.editor = null;
+  });
+
+  const panel = (): HTMLElement | null => fixture.nativeElement.querySelector('#tooltip-area');
+  const tooltipButton = (): HTMLElement | null => fixture.nativeElement.querySelector('span[title="Tooltip"]');
+
+  function openPanel() {
+    tooltipButton()!.click();
+    fixture.detectChanges();
+  }
+
+  function fillAndInsert(text: string, description: string) {
+    panel()!.querySelector('input')!.value = text;
+    panel()!.querySelector('textarea')!.value = description;
+    panel()!.querySelector('button')!.click();
+    fixture.detectChanges();
+  }
+
+  it('shows the tooltip button by default and hides it when the tag is forbidden', () => {
+    fixture.detectChanges();
+    expect(tooltipButton()).not.toBeNull();
+
+    component.forbiddenTags = ['tooltip'];
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(tooltipButton()).toBeNull();
+  });
+
+  it('opens the panel with the selected text as the visible text', () => {
+    component.textarea = makeTextarea('see NASA here', 4, 8);
+    fixture.detectChanges();
+    openPanel();
+
+    expect(panel()!.querySelector('input')!.value).toBe('NASA');
+    expect(panel()!.querySelector('textarea')!.value).toBe('');
+  });
+
+  it('replaces the selection with a tooltip and closes the panel', () => {
+    const textarea = makeTextarea('see NASA here', 4, 8);
+    component.textarea = textarea;
+    fixture.detectChanges();
+    openPanel();
+
+    fillAndInsert('NASA', 'Space\n[b]agency[/b]');
+
+    expect(textarea.value).toBe('see [tooltip][content]NASA[/content][description]Space\n[b]agency[/b][/description][/tooltip] here');
+    expect(panel()).toBeNull();
+  });
+
+  it('inserts nothing while the visible text or the tooltip text is empty', () => {
+    const textarea = makeTextarea('abc', 3, 3);
+    component.textarea = textarea;
+    fixture.detectChanges();
+    openPanel();
+
+    fillAndInsert('NASA', '  ');
+    fillAndInsert(' ', 'Space agency');
+
+    expect(textarea.value).toBe('abc');
+    expect(panel()).not.toBeNull();
+  });
+
+  describe('in the WYSIWYG editor', () => {
+    let editor: WysiwygDocEditorComponent;
+    let editorEl: HTMLElement;
+
+    beforeEach(() => {
+      const editorFixture = TestBed.createComponent(WysiwygDocEditorComponent);
+      editorFixture.detectChanges();
+      editor = editorFixture.componentInstance;
+      editorEl = editorFixture.nativeElement;
+      // Wired like post-form: a click on a tooltip opens the panel in edit mode.
+      editor.tooltipClick.subscribe(description => component.editTooltip(description));
+      component.editor = editor;
+      fixture.detectChanges();
+    });
+
+    function clickTooltip() {
+      const span = editorEl.querySelector('.wysiwyg-tooltip')!;
+      const text = document.createTreeWalker(span, NodeFilter.SHOW_TEXT).nextNode()!;
+      const range = document.createRange();
+      range.setStart(text, 1);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      span.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+    }
+
+    const button = (label: string) =>
+      Array.from(panel()!.querySelectorAll('button')).find(b => b.textContent!.trim() === label)!;
+
+    it('inserts a tooltip into the editor', () => {
+      openPanel();
+      fillAndInsert('NASA', 'Space agency');
+
+      expect(editor.getValue()).toBe('[tooltip][content]NASA[/content][description]Space agency[/description][/tooltip]');
+      expect(panel()).toBeNull();
+    });
+
+    it('turns the selected text into a tooltip keeping its formatting', () => {
+      editor.setValue('see [b]NASA[/b] now');
+      (editor as unknown as { cursor: unknown }).cursor = { anchor: { path: [0], offset: 4 }, focus: { path: [0], offset: 8 } };
+
+      component.insertTooltip('NASA', 'Space agency');
+
+      expect(editor.getValue()).toBe('see [tooltip][content][b]NASA[/b][/content][description]Space agency[/description][/tooltip] now');
+    });
+
+    it('opens the panel with only the tooltip text when a tooltip is clicked', () => {
+      editor.setValue('a [tooltip][content]NASA[/content][description]Space [b]agency[/b][/description][/tooltip] b');
+      clickTooltip();
+
+      expect(panel()!.querySelector('textarea')!.value).toBe('Space [b]agency[/b]');
+      expect(panel()!.querySelector('input')!.hidden).toBeTrue();
+      expect(button('Save')).toBeDefined();
+      expect(button('Remove tooltip')).toBeDefined();
+      expect(button('Insert')).toBeUndefined();
+    });
+
+    it('saves a new tooltip text for the whole tooltip', () => {
+      editor.setValue('a [tooltip][content]NA[b]SA[/b][/content][description]old[/description][/tooltip] b');
+      clickTooltip();
+
+      panel()!.querySelector('textarea')!.value = 'new\ntext';
+      button('Save').click();
+      fixture.detectChanges();
+
+      expect(editor.getValue()).toBe('a [tooltip][content]NA[b]SA[/b][/content][description]new\ntext[/description][/tooltip] b');
+      expect(panel()).toBeNull();
+    });
+
+    it('does not touch other text when the tooltip was removed after the click', () => {
+      editor.setValue('a [tooltip][content]x[/content][description]old[/description][/tooltip] b');
+      clickTooltip();
+      editor.setValue('a x b');
+
+      panel()!.querySelector('textarea')!.value = 'new';
+      button('Save').click();
+
+      expect(editor.getValue()).toBe('a x b');
+    });
+
+    it('does not save an empty tooltip text', () => {
+      editor.setValue('[tooltip][content]x[/content][description]old[/description][/tooltip]');
+      clickTooltip();
+
+      panel()!.querySelector('textarea')!.value = ' ';
+      button('Save').click();
+
+      expect(editor.getValue()).toBe('[tooltip][content]x[/content][description]old[/description][/tooltip]');
+    });
+
+    it('removes the tooltip and keeps its text', () => {
+      editor.setValue('a [tooltip][content][i]NASA[/i][/content][description]d[/description][/tooltip] b');
+      clickTooltip();
+
+      button('Remove tooltip').click();
+      fixture.detectChanges();
+
+      expect(editor.getValue()).toBe('a [i]NASA[/i] b');
+      expect(panel()).toBeNull();
+    });
+
+    it('opening the panel with the button is insert mode again', () => {
+      editor.setValue('[tooltip][content]x[/content][description]d[/description][/tooltip]');
+      clickTooltip();
+      tooltipButton()!.click(); // closes the edit panel
+      fixture.detectChanges();
+      openPanel();
+
+      expect(panel()!.querySelector('input')!.hidden).toBeFalse();
+      expect(panel()!.querySelector('textarea')!.value).toBe('');
+      expect(button('Insert')).toBeDefined();
+    });
+
+    it('highlights the button inside a tooltip', () => {
+      editor.activeFormats.set(new Set(['tooltip']));
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+
+      expect(tooltipButton()!.classList).toContain('toolbar-active');
+    });
   });
 });

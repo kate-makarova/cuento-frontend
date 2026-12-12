@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ToastComponent } from './toast.component';
 import { aiNotification } from '../../services/notification.service.spec';
+import { NotificationData } from '../../models/event';
 
 describe('ToastComponent', () => {
   let component: ToastComponent;
@@ -44,5 +45,47 @@ describe('ToastComponent AI message notifications', () => {
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('.toast-content a');
     expect(link.textContent?.trim()).toBe('You have a message from AI');
     expect(link.getAttribute('href')).toBe('/ai-chat');
+  });
+});
+
+describe('ToastComponent account updates', () => {
+  let fixture: ComponentFixture<ToastComponent>;
+
+  function accountUpdate(key: string): NotificationData {
+    return {
+      ...aiNotification(1, 0),
+      type: 'account_update',
+      title: '',
+      message: '',
+      data: { income_type_key: key, amount: 3, total_amount: 7, post_id: 42, topic_id: 5 },
+    };
+  }
+
+  function render(key: string): string {
+    fixture = TestBed.createComponent(ToastComponent);
+    fixture.componentInstance.notifications = [accountUpdate(key)];
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector('.toast-text').textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ToastComponent, HttpClientTestingModule],
+      providers: [provideRouter([]), provideNoopAnimations()]
+    }).compileComponents();
+  });
+
+  it('says the reward of a deleted post was taken back', () => {
+    const text = render('currency_spend_post_delete');
+    expect(text).toContain('You have lost 3');
+    expect(text).toContain('for a deleted scene post.');
+    expect(text).toContain('Your new total amount is 7');
+    expect(text).not.toContain('earned');
+  });
+
+  it('says a game post reward was earned', () => {
+    const text = render('currency_income_game_post');
+    expect(text).toContain('You have earned 3');
+    expect(fixture.nativeElement.querySelector('.toast-text a').getAttribute('href')).toBe('/viewtopic/5?post_id=42');
   });
 });

@@ -1,6 +1,7 @@
 import { Component, inject, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
-import { CharacterSheetHeaderComponent } from '../components/character-sheet-header/character-sheet-header.component';
+import { CharacterSheetHeaderSlotDirective } from '../components/character-sheet-header/character-sheet-header-slot.directive';
+import { AssociationsBlockComponent } from '../components/associations-block/associations-block.component';
 import { CharacterService } from '../services/character.service';
 import { UserInfoComponent } from '../components/user-info/user-info.component';
 
@@ -8,8 +9,9 @@ import { UserInfoComponent } from '../components/user-info/user-info.component';
   selector: 'app-characterview',
   host: { class: 'pun-page' },
   imports: [
+    AssociationsBlockComponent,
     RouterLink,
-    CharacterSheetHeaderComponent,
+    CharacterSheetHeaderSlotDirective,
     UserInfoComponent
   ],
   templateUrl: './characterview.component.html',

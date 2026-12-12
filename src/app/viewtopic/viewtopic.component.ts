@@ -6,15 +6,16 @@ import {Router, RouterLink, ActivatedRoute} from '@angular/router';
 
 import {CharacterProfileComponent} from '../components/character-profile/character-profile.component';
 import {TopicType, TopicStatus} from '../models/Topic';
-import {EpisodeHeaderComponent} from '../components/episode-header/episode-header.component';
+import {EpisodeHeaderSlotDirective} from '../components/episode-header/episode-header-slot.directive';
 import {Post, PostReaction} from '../models/Post';
 import {Reaction} from '../models/Reaction';
 import {ApiService} from '../services/api.service';
 import {BreadcrumbItem, BreadcrumbsComponent} from '../components/breadcrumbs/breadcrumbs.component';
 import {ForumService} from '../services/forum.service';
 import {TopicReadByComponent} from '../components/topic-read-by/topic-read-by.component';
-import { CharacterSheetHeaderComponent } from '../components/character-sheet-header/character-sheet-header.component';
-import { WantedCharacterHeaderComponent } from '../components/wanted-character-header/wanted-character-header.component';
+import { CharacterSheetHeaderSlotDirective } from '../components/character-sheet-header/character-sheet-header-slot.directive';
+import { AssociationsBlockComponent } from '../components/associations-block/associations-block.component';
+import { WantedCharacterHeaderSlotDirective } from '../components/wanted-character-header/wanted-character-header-slot.directive';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { RouterLinksDirective } from '../directives/router-links.directive';
 import { CodeCopyDirective } from '../directives/code-copy.directive';
@@ -23,6 +24,7 @@ import { AuthService } from '../services/auth.service';
 import { BoardService } from '../services/board.service';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { EpisodeCreateComponent } from '../episode-create/episode-create.component';
+import { ConfirmsLeave } from '../guards/unsaved-changes.guard';
 import { CharacterCreateComponent } from '../character-create/character-create.component';
 import { WantedCharacterCreateComponent } from '../wanted-character-create/wanted-character-create.component';
 import { WantedCharacterService } from '../services/wanted-character.service';
@@ -44,14 +46,15 @@ function coerceToPage(value: unknown): number {
   selector: 'app-viewtopic',
   host: { class: 'pun-page' },
   imports: [
+    AssociationsBlockComponent,
     PostFormComponent,
     RouterLink,
     CharacterProfileComponent,
-    EpisodeHeaderComponent,
+    EpisodeHeaderSlotDirective,
     BreadcrumbsComponent,
     TopicReadByComponent,
-    CharacterSheetHeaderComponent,
-    WantedCharacterHeaderComponent,
+    CharacterSheetHeaderSlotDirective,
+    WantedCharacterHeaderSlotDirective,
     SafeHtmlPipe,
     EpisodeCreateComponent,
     CharacterCreateComponent,
@@ -63,10 +66,11 @@ function coerceToPage(value: unknown): number {
     FormsModule,
     PostSidebarComponent],
   templateUrl: './viewtopic.component.html',
+  styleUrl: './viewtopic.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
 })
-export class ViewtopicComponent implements OnInit, OnDestroy {
+export class ViewtopicComponent implements OnInit, OnDestroy, ConfirmsLeave {
   private titleService = inject(Title);
   private apiService = inject(ApiService);
   topicService = inject(TopicService);
@@ -166,6 +170,8 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   editingTopic = signal(false);
   showDeactivateModal = signal(false);
   postToDelete = signal<Post | null>(null);
+  showDeleteTopicModal = signal(false);
+  readonly canDeleteTopic = computed(() => this.topic().can_delete ?? false);
 
   episodeWarnings = signal<StandardWarning[]>([]);
   warningsAcknowledged = signal(false);
@@ -207,6 +213,18 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   }
 
   reactionPickerPostId = signal<number | null>(null);
+  /** "postId:reactionId" keys of the chips the current user has reacted with. */
+  ownReactionKeys = computed(() => {
+    const userId = this.authService.currentUser()?.id;
+    const keys = new Set<string>();
+    if (!userId) return keys;
+    for (const post of this.currentPagePosts()) {
+      for (const r of post.reactions ?? []) {
+        if (r.users.some(u => u.id === userId)) keys.add(`${post.id}:${r.reaction_id}`);
+      }
+    }
+    return keys;
+  });
   activeReactions = signal<Reaction[]>([]);
   isSubmitting = signal(false);
   private activeReactionsLoaded = false;
@@ -218,9 +236,12 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
   private currentAnchorPostId: string | null | undefined = undefined;
   private anchorScrollHandler: (() => void) | null = null;
   private anchorScrollRafId: number | null = null;
+  private lastLoadedPage: { page: number; topicId: number } | null = null;
 
   @ViewChild('mainPostForm') postForm!: PostFormComponent;
   @ViewChild('characterProfileRef') characterProfileRef?: CharacterProfileComponent;
+  /** Rendered only while the scene header is being edited. */
+  @ViewChild(EpisodeCreateComponent) episodeEditForm?: EpisodeCreateComponent;
 
   acknowledgeWarnings() {
     this.warningsAcknowledged.set(true);
@@ -436,8 +457,13 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
         });
       }
 
+      // A reload of the page already shown (e.g. after a WS reconnect) must keep the reader's scroll position
+      const isRefresh = !currentPostId && this.lastLoadedPage?.topicId === topicId && this.lastLoadedPage.page === pageState.page;
+      this.lastLoadedPage = pageState;
+
       // anchorScrolling fires before posts render; scroll manually after DOM update
-      const fragment = currentPostId ? String(currentPostId)
+      const fragment = isRefresh ? null
+        : currentPostId ? String(currentPostId)
         : (this.currentAnchorPostId === undefined ? this.route.snapshot.fragment : this.currentAnchorPostId);
       if (fragment) {
         setTimeout(() => {
@@ -448,6 +474,10 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
         setTimeout(() => this.setupAnchorTracking());
       }
     });
+  }
+
+  confirmLeave(): Promise<boolean> {
+    return this.episodeEditForm?.confirmLeave() ?? Promise.resolve(true);
   }
 
   ngOnDestroy() {
@@ -574,6 +604,19 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
     this.topicService.deletePost(post.id).subscribe({
       next: () => this.topicService.removeLocalPost(post.id),
       error: (err: any) => console.error('Failed to delete post', err)
+    });
+  }
+
+  requestDeleteTopic() {
+    this.showDeleteTopicModal.set(true);
+  }
+
+  confirmDeleteTopic() {
+    const topic = this.topic();
+    this.showDeleteTopicModal.set(false);
+    this.topicService.deleteTopic(topic.id).subscribe({
+      next: () => this.router.navigate(['/viewforum', topic.subforum_id]),
+      error: (err: any) => console.error('Failed to delete topic', err)
     });
   }
 
@@ -975,6 +1018,12 @@ export class ViewtopicComponent implements OnInit, OnDestroy {
       error: (err) => console.error('Failed to add reaction', err)
     });
     this.reactionPickerPostId.set(null);
+  }
+
+  removeReaction(postId: number, reactionId: number) {
+    this.apiService.post<void>('post-reaction/delete', { post_id: postId, reaction_id: reactionId }).subscribe({
+      error: (err) => console.error('Failed to remove reaction', err)
+    });
   }
 }
 
