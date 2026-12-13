@@ -10,6 +10,12 @@
           <ng-container i18n="@@userlist.showArchived">Show archived users</ng-container>
         </span>
       </label>
+      <label>
+        <span class="checkbox-input">
+          <input type="checkbox" [checked]="onlyWithCharacters()" (change)="toggleOnlyWithCharacters()">
+          <ng-container i18n="@@userlist.onlyWithCharacters">Only users with active characters</ng-container>
+        </span>
+      </label>
     </div>
     <table cellspacing="0">
       <thead>
@@ -19,7 +25,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (user of users(); track user.id; let isEven = $even) {
+        @for (user of visibleUsers(); track user.id; let isEven = $even) {
           <tr [class.altstyle]="isEven">
             <td>
               <a [routerLink]="['/profile', user.id]">{{ user.username }}</a>

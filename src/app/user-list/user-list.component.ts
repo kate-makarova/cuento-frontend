@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { UserService } from '../services/user.service';
 import { RouterLink } from '@angular/router';
@@ -14,8 +14,13 @@ import { RouterLink } from '@angular/router';
 export class UserListComponent implements OnInit {
   private userService = inject(UserService);
 
-  readonly users = this.userService.userList;
+  private readonly users = this.userService.userList;
   showArchived = signal(false);
+  onlyWithCharacters = signal(false);
+
+  readonly visibleUsers = computed(() =>
+    this.onlyWithCharacters() ? this.users().filter(user => user.characters.length > 0) : this.users()
+  );
 
   ngOnInit() {
     this.userService.loadUserList();
@@ -24,5 +29,9 @@ export class UserListComponent implements OnInit {
   toggleArchived() {
     this.showArchived.update(show => !show);
     this.userService.loadUserList(this.showArchived());
+  }
+
+  toggleOnlyWithCharacters() {
+    this.onlyWithCharacters.update(only => !only);
   }
 }
