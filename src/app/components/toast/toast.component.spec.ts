@@ -89,3 +89,36 @@ describe('ToastComponent account updates', () => {
     expect(fixture.nativeElement.querySelector('.toast-text a').getAttribute('href')).toBe('/viewtopic/5?post_id=42');
   });
 });
+
+describe('ToastComponent game notifications', () => {
+  let fixture: ComponentFixture<ToastComponent>;
+
+  function gameLink(postId: number): string | null {
+    fixture = TestBed.createComponent(ToastComponent);
+    fixture.componentInstance.notifications = [{
+      ...aiNotification(1, 0),
+      type: 'game',
+      title: '',
+      message: '',
+      data: { topic_id: 5, topic_name: 'Scene', post_id: postId, type: 'post_created',
+              user_character_id: 1, user_character_name: 'Mine', character_id: 2, character_name: 'Theirs' },
+    }];
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector('.toast-text a').getAttribute('href');
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ToastComponent, HttpClientTestingModule],
+      providers: [provideRouter([]), provideNoopAnimations()]
+    }).compileComponents();
+  });
+
+  it('links a new post notification to that post', () => {
+    expect(gameLink(42)).toBe('/viewtopic/5?post_id=42');
+  });
+
+  it('links a notification without a post to the topic only', () => {
+    expect(gameLink(0)).toBe('/viewtopic/5');
+  });
+});

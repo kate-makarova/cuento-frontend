@@ -38,7 +38,7 @@
             @let game = $any(notification.game ?? notification.data);
             <span class="toast-text">
               <strong>{{ game.character_name }}</strong>
-              <ng-container i18n="@@toast.game.postedIn"> posted in </ng-container><a [routerLink]="['/viewtopic', game.topic_id]" (click)="remove(notification.id)">{{ game.topic_name }}</a>
+              <ng-container i18n="@@toast.game.postedIn"> posted in </ng-container><a [routerLink]="['/viewtopic', game.topic_id]" [queryParams]="{ post_id: game.post_id || null }" (click)="remove(notification.id)">{{ game.topic_name }}</a>
               <ng-container i18n="@@toast.game.whereYouPlay"> where you play </ng-container><strong>{{ game.user_character_name }}</strong>
             </span>
           } @else if (notification.type === 'direct_message') {

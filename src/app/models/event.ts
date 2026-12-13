@@ -52,6 +52,7 @@ export interface NotificationMention {
 export interface NotificationGame {
   topic_id: number;
   topic_name: string;
+  post_id: number;
   type: string;
   user_character_id: number;
   user_character_name: string;

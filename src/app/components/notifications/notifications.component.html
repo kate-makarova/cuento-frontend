@@ -136,7 +136,7 @@
                 <tr>
                   <td>
                     @if (game?.topic_id) {
-                      <a [routerLink]="['/viewtopic', game.topic_id]" (click)="onNotificationClick(item)">{{ game.topic_name }}</a>
+                      <a [routerLink]="['/viewtopic', game.topic_id]" [queryParams]="{ post_id: game.post_id || null }" (click)="onNotificationClick(item)">{{ game.topic_name }}</a>
                     } @else {
                       {{ game?.topic_name }}
                     }
