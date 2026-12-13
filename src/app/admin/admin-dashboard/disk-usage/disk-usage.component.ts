@@ -24,12 +24,14 @@ export interface DiskLegendRow {
 }
 
 // Each owner keeps its colour whatever else is on the disk; free and other are neutral greys.
+// The slices come as database, files, logs, search, backups: neighbours checked for colour-blind
+// separation.
 const SLICE_COLORS: Record<string, string> = {
   database: '#257de0',
-  files: '#f47230',
+  files: '#ee7fac',
+  logs: '#008a17',
   search: '#6a4ce2',
   backups: '#ec4647',
-  logs: '#008a17',
   other: '#8c8c8c',
   free: '#d9d9d9',
 };
