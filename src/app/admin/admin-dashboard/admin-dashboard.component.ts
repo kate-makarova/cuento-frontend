@@ -17,6 +17,7 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ApiService } from '../../services/api.service';
 import { NotificationService } from '../../services/notification.service';
+import { DiskUsageComponent } from './disk-usage/disk-usage.component';
 
 interface HealthRAMEntry {
   total: number;
@@ -64,7 +65,7 @@ const xAxis = {
   selector: 'app-admin-dashboard',
   host: { class: 'pun-page' },
   standalone: true,
-  imports: [],
+  imports: [DiskUsageComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-dashboard.component.html',
 })

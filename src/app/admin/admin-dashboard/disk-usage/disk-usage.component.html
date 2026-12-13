@@ -1,0 +1,23 @@
+<div class="health-chart disk-usage">
+  <h4 i18n="@@admin.disk.title">Disk usage</h4>
+  @if (measured()) {
+    <p class="disk-usage-hint">
+      <span i18n="@@admin.disk.total">Total: {{ totalSize() }}</span>.
+      <span i18n="@@admin.disk.measuredAt">Measured {{ measured() }}</span>
+    </p>
+    <canvas #pieCanvas></canvas>
+    <table class="disk-usage-legend">
+      <tbody>
+        @for (row of rows(); track row.key) {
+          <tr>
+            <td><span class="disk-usage-swatch" [style.background]="row.color"></span>{{ row.label }}</td>
+            <td>{{ row.size }}</td>
+            <td>{{ row.percent }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p class="disk-usage-hint" i18n="@@admin.disk.notMeasured">Disk usage is measured every 15 minutes; the first measurement is not ready yet.</p>
+  }
+</div>
