@@ -1,3 +1,4 @@
+import { HttpParams } from '@angular/common/http';
 import { Injectable, signal, inject, effect } from '@angular/core';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
@@ -64,8 +65,10 @@ export class UserService {
     return this.apiService.post<{ message: string }>(`user/update/${userId}`, update);
   }
 
-  loadUserList(): void {
-    this.apiService.get<UserListItem[]>('user/list').subscribe({
+  /** Loads the user list; archived (including banned) users only when includeArchived is set. */
+  loadUserList(includeArchived = false): void {
+    const params = includeArchived ? new HttpParams().set('include_archived', 'true') : undefined;
+    this.apiService.get<UserListItem[]>('user/list', params).subscribe({
       next: (data) => {
         this.userListSignal.set(data);
       },
