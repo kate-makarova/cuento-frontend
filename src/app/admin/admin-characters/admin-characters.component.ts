@@ -5,6 +5,7 @@ import { HttpParams } from '@angular/common/http';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { CharacterService } from '../../services/character.service';
+import { CharacterActivationService } from '../../services/character-activation.service';
 import { ErrorBannerComponent } from '../../components/error-banner/error-banner.component';
 
 interface ProtectionHistoryItem {
@@ -40,6 +41,7 @@ export class AdminCharactersComponent implements OnInit {
   private apiService = inject(ApiService);
   private authService = inject(AuthService);
   private characterService = inject(CharacterService);
+  private activation = inject(CharacterActivationService);
 
   characters = signal<AdminCharacterListItem[]>([]);
   total = signal(0);
@@ -102,7 +104,7 @@ export class AdminCharactersComponent implements OnInit {
   toggleStatus(character: AdminCharacterListItem) {
     const action = character.character_status === 0
       ? this.characterService.deactivateCharacter(character.id)
-      : this.characterService.activateCharacter(character.id);
+      : this.activation.activate(character.id);
 
     action.subscribe({
       next: (res) => {

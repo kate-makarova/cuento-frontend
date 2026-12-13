@@ -8,6 +8,11 @@ import { CharacterShort, CharacterProfile, CharacterProfilePreviewRequest, Creat
 import { ClaimAutocompleteItem } from "../models/CharacterClaim";
 
 
+export interface WantedReclaimItem {
+  id: number;
+  name: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CharacterService {
   private apiService = inject(ApiService);
@@ -198,16 +203,21 @@ export class CharacterService {
     );
   }
 
-  acceptCharacter(id: number) {
-    return this.apiService.post(`character/accept/${id}`, {});
+  acceptCharacter(id: number, reclaimWanted = false) {
+    return this.apiService.post(`character/accept/${id}`, { reclaim_wanted: reclaimWanted });
   }
 
   declineCharacter(id: number) {
     return this.apiService.post(`character/decline/${id}`, {});
   }
 
-  activateCharacter(id: number) {
-    return this.apiService.post<{ character_status: number, topic_status: number }>(`character/activate/${id}`, null);
+  activateCharacter(id: number, reclaimWanted = false) {
+    return this.apiService.post<{ character_status: number, topic_status: number }>(`character/activate/${id}`, { reclaim_wanted: reclaimWanted });
+  }
+
+  /** The wanted listing this character could claim again on activation (null when none is active and free). */
+  getWantedReclaim(id: number) {
+    return this.apiService.get<{ wanted_character: WantedReclaimItem | null }>(`character/${id}/wanted-reclaim`);
   }
 
   deactivateCharacter(id: number) {
