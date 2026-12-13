@@ -37,7 +37,7 @@ describe('CharacterSheetHeaderComponent', () => {
       isAdmin: isAdminSignal
     });
     authServiceSpy.hasPermission.and.returnValue(false);
-    characterServiceSpy = jasmine.createSpyObj('CharacterService', ['acceptCharacter']);
+    characterServiceSpy = jasmine.createSpyObj('CharacterService', ['acceptCharacter', 'getWantedReclaim']);
 
     await TestBed.configureTestingModule({
       imports: [CharacterSheetHeaderComponent, RouterTestingModule],
@@ -96,12 +96,14 @@ describe('CharacterSheetHeaderComponent', () => {
     adminFixture.detectChanges();
 
     characterServiceSpy.acceptCharacter.and.returnValue(of({}));
+    characterServiceSpy.getWantedReclaim.and.returnValue(of({ wanted_character: null }));
 
     const compiled = adminFixture.nativeElement as HTMLElement;
     const buttons = compiled.querySelectorAll('button');
     const acceptButton = Array.from(buttons).find(b => b.textContent?.includes('Accept'));
 
     acceptButton?.click();
-    expect(characterServiceSpy.acceptCharacter).toHaveBeenCalledWith(1);
+    expect(characterServiceSpy.acceptCharacter).toHaveBeenCalledWith(1, false);
+    expect(adminComponent.character?.character_status).toBe(0);
   });
 });

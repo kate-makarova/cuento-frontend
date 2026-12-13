@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, OnDestroy, Input, Output, EventEmitter, signal, computed, ViewChild, ElementRef, effect, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CharacterService } from '../services/character.service';
+import { CharacterActivationService } from '../services/character-activation.service';
 import { TopicService } from '../services/topic.service';
 import { AuthService } from '../services/auth.service';
 import { FieldInputComponent } from '../components/field-input/field-input.component';
@@ -29,6 +30,7 @@ import { WantedCharacterService } from '../services/wanted-character.service';
 })
 export class CharacterCreateComponent implements OnInit, OnDestroy {
   characterService = inject(CharacterService);
+  private activation = inject(CharacterActivationService);
   private boardService = inject(BoardService);
   private imageService = inject(ImageService);
   private entityDraftService = inject(EntityDraftService);
@@ -322,7 +324,7 @@ export class CharacterCreateComponent implements OnInit, OnDestroy {
 
   activate() {
     if (this.isPending || !this.initialData) return;
-    this.characterService.activateCharacter(this.initialData.id).subscribe({
+    this.activation.activate(this.initialData.id).subscribe({
       next: (res) => {
         this.statusActive.set(res.character_status === 0);
         this.topicService.updateTopicStatus(res.topic_status);

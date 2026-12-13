@@ -4,6 +4,7 @@ import { Character, CustomFieldsData, CustomFieldValue } from '../../models/Char
 import { FieldDisplayComponent } from '../field-display/field-display.component';
 import { AuthService } from '../../services/auth.service';
 import { CharacterService } from '../../services/character.service';
+import { CharacterActivationService } from '../../services/character-activation.service';
 import { RouterLink } from '@angular/router';
 import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
 
@@ -22,6 +23,7 @@ export class CharacterSheetHeaderComponent implements OnInit, OnChanges {
 
   private authService = inject(AuthService);
   private characterService = inject(CharacterService);
+  private activation = inject(CharacterActivationService);
 
   canSeeAdminBlock = computed(() => this.authService.hasPermission('show_character_sheet_admin_block'));
   customFields: any[] = [];
@@ -93,7 +95,7 @@ export class CharacterSheetHeaderComponent implements OnInit, OnChanges {
 
   acceptCharacter() {
     if (this.character) {
-      this.characterService.acceptCharacter(this.character.id).subscribe({
+      this.activation.accept(this.character.id).subscribe({
         next: () => {
           if (this.character) {
             this.character.character_status = 0;
@@ -119,7 +121,7 @@ export class CharacterSheetHeaderComponent implements OnInit, OnChanges {
 
   activateCharacter() {
     if (this.character) {
-      this.characterService.activateCharacter(this.character.id).subscribe({
+      this.activation.activate(this.character.id).subscribe({
         next: () => {
           if (this.character) {
             this.character.character_status = 0;
