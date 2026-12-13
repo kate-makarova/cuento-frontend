@@ -46,6 +46,8 @@ export class PlayerComponent implements PlayerEngine {
   readonly elapsed = computed(() => formatPlayerTime(this.player.position()));
   readonly total = computed(() => formatPlayerTime(this.player.duration()));
   readonly canSeek = computed(() => this.player.duration() > 0);
+  readonly loopOn = computed(() => this.player.repeat() === 'all');
+  readonly loopOneOn = computed(() => this.player.repeat() === 'one');
 
   /** Which engine plays the current track. */
   private active: 'audio' | 'soundcloud' | null = null;

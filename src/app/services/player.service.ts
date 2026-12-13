@@ -26,6 +26,9 @@ export interface PlayerEngine {
   seek(seconds: number): void;
 }
 
+/** off: stop after the last track; all: go back to the first after the last; one: repeat the current track. */
+export type PlayerRepeat = 'off' | 'all' | 'one';
+
 /** Previous restarts the current track instead of going back once it has played longer than this. */
 const RESTART_AFTER_SECONDS = 3;
 
@@ -42,10 +45,13 @@ export class PlayerService {
   readonly position = signal(0);
   /** Length of the current track in seconds; 0 until known. */
   readonly duration = signal(0);
+  /** Kept for the session: it outlives close() and the next playlist. */
+  readonly repeat = signal<PlayerRepeat>('off');
 
   readonly isOpen = computed(() => this.queue() !== null);
   readonly current = computed(() => this.queue()?.tracks[this.index()] ?? null);
-  readonly hasNext = computed(() => this.index() < (this.queue()?.tracks.length ?? 0) - 1);
+  readonly hasNext = computed(() => this.repeat() === 'all' || !this.isLast());
+  private readonly isLast = computed(() => this.index() >= (this.queue()?.tracks.length ?? 0) - 1);
 
   private engine: PlayerEngine | null = null;
 
@@ -74,7 +80,12 @@ export class PlayerService {
   }
 
   next() {
-    if (this.hasNext()) this.startAt(this.index() + 1);
+    if (this.hasNext()) this.startAt(this.nextIndex());
+  }
+
+  /** Turns the mode on, or off when it is already on; the other mode goes off. */
+  toggleRepeat(mode: Exclude<PlayerRepeat, 'off'>) {
+    this.repeat.update(current => current === mode ? 'off' : mode);
   }
 
   /** Back to the start of the track once it has played a while (and on the first track), otherwise the track before. */
@@ -113,10 +124,24 @@ export class PlayerService {
     this.duration.set(Number.isFinite(seconds) ? seconds : 0);
   }
 
-  /** The current track finished: the next one starts; after the last one the player stays open, paused. */
+  /**
+   * The current track finished: it starts over when repeating one track, otherwise the next one starts
+   * (the first after the last when repeating all); after the last one the player stays open, paused.
+   */
   onEnded() {
-    if (this.hasNext()) this.startAt(this.index() + 1);
-    else this.playing.set(false);
+    if (this.repeat() === 'one') {
+      this.seek(0);
+      this.resume();
+    } else if (this.hasNext()) {
+      this.startAt(this.nextIndex());
+    } else {
+      this.playing.set(false);
+    }
+  }
+
+  /** The track after the current one; the first after the last. */
+  private nextIndex(): number {
+    return this.isLast() ? 0 : this.index() + 1;
   }
 
   private async resume() {

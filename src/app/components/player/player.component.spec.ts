@@ -122,6 +122,40 @@ describe('PlayerComponent', () => {
     expect(play).toHaveBeenCalledTimes(2);
   });
 
+  it('presses one loop button at a time and offers Next on the last track while looping the playlist', async () => {
+    await open([entry(1, null), entry(2, null)]);
+    button('.cuento-player-next').click();
+    await settle();
+    expect(button('.cuento-player-next').disabled).toBeTrue();
+    expect(button('.cuento-player-loop').getAttribute('aria-pressed')).toBe('false');
+    expect(button('.cuento-player-loop-one').getAttribute('aria-pressed')).toBe('false');
+
+    button('.cuento-player-loop').click();
+    await settle();
+    expect(button('.cuento-player-loop').getAttribute('aria-pressed')).toBe('true');
+    expect(button('.cuento-player-loop').classList).toContain('cuento-player-active');
+    expect(button('.cuento-player-next').disabled).toBeFalse();
+
+    button('.cuento-player-loop-one').click();
+    await settle();
+    expect(button('.cuento-player-loop').getAttribute('aria-pressed')).toBe('false');
+    expect(button('.cuento-player-loop-one').getAttribute('aria-pressed')).toBe('true');
+    expect(button('.cuento-player-next').disabled).toBeTrue();
+
+    button('.cuento-player-loop-one').click();
+    await settle();
+    expect(button('.cuento-player-loop-one').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('starts a direct file over when it ends while looping the track', async () => {
+    await open([entry(1, null), entry(2, null)]);
+    button('.cuento-player-loop-one').click();
+    audio().dispatchEvent(new Event('ended'));
+    await settle();
+    expect(audio().src).toBe('https://x.com/1.mp3');
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the time and seeks from the progress bar once the length is known', async () => {
     await open([entry(1, 'soundcloud')]);
     const seek = el().querySelector<HTMLInputElement>('.cuento-player-seek')!;

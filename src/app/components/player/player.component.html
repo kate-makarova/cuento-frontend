@@ -20,6 +20,16 @@
               i18n-aria-label="@@player.next" aria-label="Next track" i18n-title="@@player.next" title="Next track">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
       </button>
+      <button type="button" class="button cuento-player-loop" [class.cuento-player-active]="loopOn()" [attr.aria-pressed]="loopOn()"
+              (click)="player.toggleRepeat('all')"
+              i18n-aria-label="@@player.loop" aria-label="Loop playlist" i18n-title="@@player.loop" title="Loop playlist">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>
+      </button>
+      <button type="button" class="button cuento-player-loop-one" [class.cuento-player-active]="loopOneOn()" [attr.aria-pressed]="loopOneOn()"
+              (click)="player.toggleRepeat('one')"
+              i18n-aria-label="@@player.loopOne" aria-label="Loop track" i18n-title="@@player.loopOne" title="Loop track">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-4-2V9h-1l-2 1v1h1.5v4z"/></svg>
+      </button>
     </div>
     <div class="cuento-player-progress">
       <span class="cuento-player-time">{{ elapsed() }}</span>

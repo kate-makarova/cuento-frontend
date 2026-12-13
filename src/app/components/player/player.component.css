@@ -66,6 +66,10 @@
   padding: 0 6px;
 }
 
+.cuento-player-controls button:not(.cuento-player-active):is(.cuento-player-loop, .cuento-player-loop-one) {
+  opacity: 0.5;
+}
+
 .cuento-player-progress {
   grid-area: progress;
   display: flex;
@@ -125,5 +129,14 @@
       "progress progress progress";
     border-width: 1px 0 0;
     border-radius: 0;
+  }
+
+  .cuento-player-controls {
+    gap: 4px;
+  }
+
+  .cuento-player-controls button {
+    min-width: 30px;
+    padding: 0 3px;
   }
 }

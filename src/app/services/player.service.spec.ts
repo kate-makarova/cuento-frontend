@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PlayerEngine, PlayerService, PlayerTrack } from './player.service';
+import { PlayerEngine, PlayerRepeat, PlayerService, PlayerTrack } from './player.service';
 import { Playlist, PlaylistEntry } from '../models/Playlist';
 
 /** Records what the service asks of it; start() resolves with `result` unless the spec holds it with `hold`. */
@@ -133,6 +133,56 @@ describe('PlayerService', () => {
     expect(service.index()).toBe(2);
     expect(service.playing()).toBeFalse();
     expect(service.isOpen()).toBeTrue();
+  });
+
+  describe('when a track ends', () => {
+    const cases: { name: string; repeat: PlayerRepeat; index: number; expectedIndex: number; restarts: boolean; playing: boolean }[] = [
+      { name: 'stays paused after the last one without repeat', repeat: 'off', index: 2, expectedIndex: 2, restarts: false, playing: false },
+      { name: 'plays the next one when repeating all', repeat: 'all', index: 1, expectedIndex: 2, restarts: false, playing: true },
+      { name: 'goes back to the first after the last when repeating all', repeat: 'all', index: 2, expectedIndex: 0, restarts: false, playing: true },
+      { name: 'starts the same one over when repeating one', repeat: 'one', index: 1, expectedIndex: 1, restarts: true, playing: true },
+    ];
+    cases.forEach(c => it(c.name, async () => {
+      await openAt(c.index);
+      if (c.repeat !== 'off') service.toggleRepeat(c.repeat);
+      service.onProgress(120);
+      const started = engine.started.length;
+      service.onEnded();
+      await Promise.resolve();
+      expect(service.index()).toBe(c.expectedIndex);
+      expect(engine.seeks).toEqual(c.restarts ? [0] : []);
+      expect(engine.resumes).toBe(c.restarts ? 1 : 0);
+      expect(engine.started.length).toBe(c.playing && !c.restarts ? started + 1 : started);
+      expect(service.position()).toBe(c.playing ? 0 : 120);
+      expect(service.playing()).toBe(c.playing);
+    }));
+  });
+
+  it('offers Next on the last track when repeating all, and goes back to the first', async () => {
+    await openAt(2);
+    service.toggleRepeat('all');
+    expect(service.hasNext()).toBeTrue();
+    service.next();
+    await Promise.resolve();
+    expect(service.index()).toBe(0);
+    expect(engine.started[engine.started.length - 1].number).toBe(2);
+  });
+
+  it('turns a repeat mode on and off, one at a time', () => {
+    expect(service.repeat()).toBe('off');
+    service.toggleRepeat('all');
+    expect(service.repeat()).toBe('all');
+    service.toggleRepeat('one');
+    expect(service.repeat()).toBe('one');
+    service.toggleRepeat('one');
+    expect(service.repeat()).toBe('off');
+  });
+
+  it('keeps the repeat mode after closing', async () => {
+    await openAt(0);
+    service.toggleRepeat('one');
+    service.close();
+    expect(service.repeat()).toBe('one');
   });
 
   it('pauses and resumes', async () => {
