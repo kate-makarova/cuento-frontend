@@ -20,6 +20,9 @@
     <form (submit)="saveGroup(group.settings, group.saveState); $event.preventDefault()">
       <fieldset>
         <legend>{{ group.legend }}</legend>
+        @if (group.note) {
+          <p class="group-note">{{ group.note }}</p>
+        }
         @for (setting of group.settings; track setting.setting_name) {
           <ng-container *ngTemplateOutlet="settingField; context: { $implicit: setting, prefix: '' }" />
         }

@@ -22,6 +22,8 @@ export class BoardService {
     auto_archiving_enabled: 'n',
     auto_archiving_days: '',
     use_image_uploading: 'y',
+    allow_custom_user_smiles: 'n',
+    resize_custom_user_smiles: 'n',
     use_image_proxy: 'n',
     user_avatar_width: undefined,
     user_avatar_height: undefined,

@@ -4,6 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GlobalSettingsService } from '../../services/global-settings.service';
 import { AuthService } from '../../services/auth.service';
+import { BoardService } from '../../services/board.service';
 import { Setting } from '../../models/Setting';
 import { SaveButtonComponent } from '../save-button/save-button.component';
 
@@ -12,12 +13,19 @@ type SaveState = 'idle' | 'loading' | 'success' | 'error';
 interface SettingGroup {
   legend: string;
   names: string[];
+  /** The group only takes effect while image uploading is enabled. */
+  requiresImageUploading?: boolean;
 }
 
 const GENERAL_SETTING_GROUPS: SettingGroup[] = [
   {
     legend: $localize`:@@adminSettings.groupGeneral:General`,
     names: ['site_name', 'domain', 'posts_per_page', 'visual_navlinks_after_header_panel', 'global_free_format_date_id', 'user_avatar_width', 'user_avatar_height', 'user_avatar_less', 'character_avatar_width', 'character_avatar_height'],
+  },
+  {
+    legend: $localize`:@@adminSettings.groupUserSmiles:User smiles`,
+    names: ['allow_custom_user_smiles', 'resize_custom_user_smiles', 'custom_user_smile_size'],
+    requiresImageUploading: true,
   },
   {
     legend: $localize`:@@adminSettings.groupAutoArchiving:Auto archiving`,
@@ -58,6 +66,8 @@ const IMAGE_UPLOAD_SETTING_NAMES = new Set([
 const TOGGLE_SETTING_NAMES = new Set([
   'visual_navlinks_after_header_panel',
   'user_avatar_less',
+  'allow_custom_user_smiles',
+  'resize_custom_user_smiles',
   'auto_archiving_enabled',
   'auto_archiving_show_page_link',
   'allow_guests_create_claims',
@@ -88,6 +98,10 @@ const SETTING_LABELS: Record<string, string> = {
   user_avatar_less: $localize`:@@adminSettings.user_avatar_less:Allow smaller user avatar`,
   character_avatar_width: $localize`:@@adminSettings.character_avatar_width:Character sheet avatar width`,
   character_avatar_height: $localize`:@@adminSettings.character_avatar_height:Character sheet avatar height`,
+
+  allow_custom_user_smiles: $localize`:@@adminSettings.allow_custom_user_smiles:Allow users to upload their own smiles`,
+  resize_custom_user_smiles: $localize`:@@adminSettings.resize_custom_user_smiles:Resize uploaded user smiles`,
+  custom_user_smile_size: $localize`:@@adminSettings.custom_user_smile_size:User smile size (px)`,
 
   auto_archiving_enabled: $localize`:@@adminSettings.auto_archiving_enabled:Enabled`,
   auto_archiving_days: $localize`:@@adminSettings.auto_archiving_days:Days until archiving`,
@@ -128,6 +142,7 @@ const SETTING_LABELS: Record<string, string> = {
 export class AdminSettingsComponent implements OnInit {
   private globalSettingsService = inject(GlobalSettingsService);
   private authService = inject(AuthService);
+  private boardService = inject(BoardService);
   isSuperuser = this.authService.isSuperuser;
 
   settings = this.globalSettingsService.settings;
@@ -137,11 +152,15 @@ export class AdminSettingsComponent implements OnInit {
   imageUploadSaveState = signal<SaveState>('idle');
   superadminSaveState = signal<SaveState>('idle');
 
-  get generalSettingGroups(): Array<{ legend: string; settings: Setting[]; saveState: ReturnType<typeof signal<SaveState>> }> {
+  get generalSettingGroups(): Array<{ legend: string; note: string | null; settings: Setting[]; saveState: ReturnType<typeof signal<SaveState>> }> {
     const all = this.settings();
+    const imageUploadingOff = this.boardService.board().use_image_uploading !== 'y';
     return GENERAL_SETTING_GROUPS
       .map((group, i) => ({
         legend: group.legend,
+        note: group.requiresImageUploading && imageUploadingOff
+          ? $localize`:@@adminSettings.requiresImageUploading:Requires image uploading to be enabled.`
+          : null,
         saveState: this.groupSaveStates[i],
         settings: group.names
           .map(name => all.find(s => s.setting_name === name))
@@ -205,7 +224,11 @@ export class AdminSettingsComponent implements OnInit {
   saveImageUpload() {
     this.imageUploadSaveState.set('loading');
     this.globalSettingsService.updateSettings(this.imageUploadSettings).subscribe({
-      next: () => this.flash(this.imageUploadSaveState, 'success'),
+      next: () => {
+        this.flash(this.imageUploadSaveState, 'success');
+        // Board info carries use_image_uploading, which the user smiles group note reads.
+        this.boardService.loadBoard();
+      },
       error: (err) => {
         console.error('Failed to save image upload settings', err);
         this.flash(this.imageUploadSaveState, 'error');

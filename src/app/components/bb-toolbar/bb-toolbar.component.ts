@@ -1,4 +1,4 @@
-import { Component, inject, Input, Output, EventEmitter, signal, ChangeDetectionStrategy, DestroyRef, ElementRef, ViewChild } from '@angular/core';
+import { Component, computed, inject, Input, Output, EventEmitter, signal, ChangeDetectionStrategy, DestroyRef, ElementRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -10,6 +10,7 @@ import { AudioPick, AudioSourcePickerComponent } from '../audio-source-picker/au
 import { ApiService } from '../../services/api.service';
 import { Smile, SmileCategoryWithSmiles, SmileTree } from '../../models/Smile';
 import { AuthService } from '../../services/auth.service';
+import { BoardService } from '../../services/board.service';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
 
 /** Mirrors the backend MaxUserSmileBytes limit so oversized files are rejected before uploading. */
@@ -29,6 +30,7 @@ const SMILE_LOAD_RETRY_MS = 500;
 export class BbToolbarComponent {
   private apiService = inject(ApiService);
   private authService = inject(AuthService);
+  private boardService = inject(BoardService);
   private destroyRef = inject(DestroyRef);
 
   @Input() textarea: HTMLTextAreaElement | null = null;
@@ -68,7 +70,12 @@ export class BbToolbarComponent {
   proofreadError = signal<string | null>(null);
   smileCategories = signal<SmileCategoryWithSmiles[]>([]);
   uploadedSmiles = signal<Smile[]>([]);
-  canUploadSmiles = this.authService.isAuthenticated;
+  readonly canUploadSmiles = computed(() => {
+    const board = this.boardService.board();
+    return this.authService.isAuthenticated() && board.use_image_uploading === 'y' && board.allow_custom_user_smiles === 'y';
+  });
+  /** Existing uploaded smiles stay usable after uploads are switched off, so the section shows while there are any. */
+  readonly showUploadedSmiles = computed(() => this.canUploadSmiles() || this.uploadedSmiles().length > 0);
   smileUploading = signal(false);
   smileError = signal<string | null>(null);
   private smilesLoaded = false;
@@ -514,7 +521,8 @@ export class BbToolbarComponent {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    if (file.size > MAX_SMILE_BYTES) {
+    // With resizing on the server shrinks the image first, so the size limit applies to the result.
+    if (this.boardService.board().resize_custom_user_smiles !== 'y' && file.size > MAX_SMILE_BYTES) {
       this.smileError.set($localize`:@@postform.smileTooLarge:Smile image must be at most 512 KB.`);
       return;
     }

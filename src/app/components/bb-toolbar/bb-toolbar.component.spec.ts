@@ -3,6 +3,8 @@ import { BbToolbarComponent } from './bb-toolbar.component';
 import { ApiService } from '../../services/api.service';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { AuthService } from '../../services/auth.service';
+import { BoardService } from '../../services/board.service';
+import { Board } from '../../models/Board';
 import { signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
@@ -289,15 +291,17 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     postForm: jasmine.Spy;
   };
   const currentUser = signal<{ id: number } | null>(null);
+  const board = signal<Partial<Board>>({});
 
   const adminSmile: Smile = { id: 1, text_form: ':)', url: 'https://x/admin.png', category: null };
   const ownSmile: Smile = { id: 7, text_form: '', url: 'https://x/own.png', category: null };
 
-  function setup(loggedIn: boolean) {
+  function setup(loggedIn: boolean, settings: Partial<Board> = {}, ownSmiles: Smile[] = [ownSmile]) {
     currentUser.set(loggedIn ? { id: 2 } : null);
+    board.set({ use_image_uploading: 'y', allow_custom_user_smiles: 'y', resize_custom_user_smiles: 'n', ...settings });
     tree = {
       categories: [{ id: 1, name: 'Faces', smiles: [adminSmile] }],
-      uploaded: loggedIn ? [ownSmile] : [],
+      uploaded: loggedIn ? ownSmiles : [],
     };
     api.get.and.callFake((endpoint: string) => endpoint === 'smiles' ? of(tree) : of({ message: 'Smile deleted' }));
     fixture = TestBed.createComponent(BbToolbarComponent);
@@ -340,6 +344,10 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     }
   }
 
+  function uploadButtonShown(): boolean {
+    return el().querySelector('.uploaded-smile-add') !== null;
+  }
+
   function errorText(): string | undefined {
     return el().querySelector('.uploaded-smile-error')?.textContent?.trim();
   }
@@ -354,6 +362,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
       providers: [
         { provide: ApiService, useValue: api },
         { provide: AuthService, useValue: { currentUser, authToken: signal(null), isAuthenticated: computed(() => !!currentUser()?.id) } },
+        { provide: BoardService, useValue: { board } },
       ],
     }).compileComponents();
   });
@@ -404,6 +413,45 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     expect(api.postForm).not.toHaveBeenCalled();
     expect(errorText()).toBe('Smile image must be at most 512 KB.');
     expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+  });
+
+  it('sends a file over 512 KB to the server when smiles are resized there', () => {
+    setup(true, { resize_custom_user_smiles: 'y' });
+    api.postForm.and.returnValue(new Subject<Smile>());
+
+    selectFile(new File([new Uint8Array(512 * 1024 + 1)], 'big.png', { type: 'image/png' }));
+
+    expect(api.postForm).toHaveBeenCalled();
+    expect(errorText()).toBeUndefined();
+  });
+
+  it('shows the upload button when image uploading and user smiles are both enabled', () => {
+    setup(true);
+
+    expect(uploadButtonShown()).toBeTrue();
+  });
+
+  it('keeps existing uploaded smiles usable but hides the upload button when user smiles are disabled', () => {
+    setup(true, { allow_custom_user_smiles: 'n' });
+
+    expect(categoryNames()).toEqual(['Faces', 'Uploaded smiles']);
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+    expect(el().querySelector('.uploaded-smile-delete')).not.toBeNull();
+    expect(uploadButtonShown()).toBeFalse();
+  });
+
+  it('hides the upload button when image uploading is disabled', () => {
+    setup(true, { use_image_uploading: 'n' });
+
+    expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
+    expect(uploadButtonShown()).toBeFalse();
+  });
+
+  it('does not render the uploaded smiles category when uploads are disabled and the user has none', () => {
+    setup(true, { allow_custom_user_smiles: 'n' }, []);
+
+    expect(categoryNames()).toEqual(['Faces']);
+    expect(el().querySelector('.uploaded-smiles')).toBeNull();
   });
 
   it('explains when the smile limit is reached', () => {
