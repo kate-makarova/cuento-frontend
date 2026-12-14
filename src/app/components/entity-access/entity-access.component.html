@@ -1,61 +1,70 @@
-<section class="entity-access">
-  <h3 i18n="@@entityAccess.title">Access</h3>
-  <p class="entity-access-hint" i18n="@@entityAccess.hint">Give other people rights on this item. A character's rights go to whoever plays it; a faction's go to the players of its active characters, sub-factions included.</p>
+<button type="button" class="button entity-access-open" (click)="openModal()">
+  <span aria-hidden="true">🔒</span> <ng-container i18n="@@entityAccess.title">Access</ng-container>
+</button>
 
-  @if (error()) {
-    <p class="entity-access-error" role="alert">{{ error() }}</p>
-  }
+@if (open()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <section class="modal-content entity-access" role="dialog" aria-labelledby="entity-access-title" (click)="$event.stopPropagation()">
+      <button type="button" class="entity-access-close" (click)="closeModal()" aria-label="Close" i18n-aria-label="@@common.close">×</button>
+      <h2 id="entity-access-title" i18n="@@entityAccess.title">Access</h2>
+      <p class="entity-access-hint" i18n="@@entityAccess.hint">Give other people rights on this item. A character's rights go to whoever plays it; a faction's go to the players of its active characters, sub-factions included.</p>
 
-  @if (access()) {
-    @if (grants().length) {
-      <ul class="entity-access-list">
-        @for (grant of grants(); track grant.id) {
-          <li class="entity-access-grant">
-            <span class="entity-access-subject">{{ grant.subjectTypeLabel }}: {{ grant.subjectName }}</span>
-            <span class="entity-access-action">{{ grant.actionLabel }}</span>
-            <button type="button" class="entity-access-remove" [disabled]="busy()" (click)="remove(grant.id)" i18n="@@common.remove">Remove</button>
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="entity-access-empty" i18n="@@entityAccess.empty">Nobody has been given access yet.</p>
-    }
-
-    <div class="entity-access-add">
-      <select aria-label="Who" i18n-aria-label="@@entityAccess.who" (change)="setSubjectType($any($event.target).value)">
-        @for (type of subjectTypes; track type.value) {
-          <option [value]="type.value" [selected]="type.value === subjectType()">{{ type.label }}</option>
-        }
-      </select>
-
-      @if (isSearched()) {
-        <span class="entity-access-search">
-          <input type="text" [value]="searchTerm()" (input)="onSearch($any($event.target).value)"
-            placeholder="Start typing a name" i18n-placeholder="@@entityAccess.searchPlaceholder" />
-          @if (searchResults().length) {
-            <ul class="entity-access-results">
-              @for (option of searchResults(); track option.id) {
-                <li><button type="button" (click)="pickSearched(option)">{{ option.name }}</button></li>
-              }
-            </ul>
-          }
-        </span>
-      } @else {
-        <select aria-label="Choose" i18n-aria-label="@@entityAccess.choose" (change)="pickListed($any($event.target).value)">
-          <option value="" [selected]="!subject()" i18n="@@entityAccess.choosePlaceholder">Choose…</option>
-          @for (option of listedSubjects(); track option.id) {
-            <option [value]="option.id" [selected]="option.id === subject()?.id">{{ option.name }}</option>
-          }
-        </select>
+      @if (error()) {
+        <p class="entity-access-error" role="alert">{{ error() }}</p>
       }
 
-      <select aria-label="Right" i18n-aria-label="@@entityAccess.right" (change)="setAction($any($event.target).value)">
-        @for (a of actions(); track a.action) {
-          <option [value]="a.action" [selected]="a.action === action()">{{ a.label }}</option>
+      @if (access()) {
+        @if (grants().length) {
+          <ul class="entity-access-list">
+            @for (grant of grants(); track grant.id) {
+              <li class="entity-access-grant">
+                <span class="entity-access-subject">{{ grant.subjectTypeLabel }}: {{ grant.subjectName }}</span>
+                <span class="entity-access-action">{{ grant.actionLabel }}</span>
+                <button type="button" class="entity-access-remove" [disabled]="busy()" (click)="remove(grant.id)" i18n="@@common.remove">Remove</button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="entity-access-empty" i18n="@@entityAccess.empty">Nobody has been given access yet.</p>
         }
-      </select>
 
-      <button type="button" class="entity-access-submit" [disabled]="!canAdd()" (click)="add()" i18n="@@common.add">Add</button>
-    </div>
-  }
-</section>
+        <div class="entity-access-add">
+          <select aria-label="Who" i18n-aria-label="@@entityAccess.who" (change)="setSubjectType($any($event.target).value)">
+            @for (type of subjectTypes; track type.value) {
+              <option [value]="type.value" [selected]="type.value === subjectType()">{{ type.label }}</option>
+            }
+          </select>
+
+          @if (isSearched()) {
+            <span class="entity-access-search">
+              <input type="text" [value]="searchTerm()" (input)="onSearch($any($event.target).value)"
+                placeholder="Start typing a name" i18n-placeholder="@@entityAccess.searchPlaceholder" />
+              @if (searchResults().length) {
+                <ul class="entity-access-results">
+                  @for (option of searchResults(); track option.id) {
+                    <li><button type="button" (click)="pickSearched(option)">{{ option.name }}</button></li>
+                  }
+                </ul>
+              }
+            </span>
+          } @else {
+            <select aria-label="Choose" i18n-aria-label="@@entityAccess.choose" (change)="pickListed($any($event.target).value)">
+              <option value="" [selected]="!subject()" i18n="@@entityAccess.choosePlaceholder">Choose…</option>
+              @for (option of listedSubjects(); track option.id) {
+                <option [value]="option.id" [selected]="option.id === subject()?.id">{{ option.name }}</option>
+              }
+            </select>
+          }
+
+          <select aria-label="Right" i18n-aria-label="@@entityAccess.right" (change)="setAction($any($event.target).value)">
+            @for (a of actions(); track a.action) {
+              <option [value]="a.action" [selected]="a.action === action()">{{ a.label }}</option>
+            }
+          </select>
+
+          <button type="button" class="entity-access-submit" [disabled]="!canAdd()" (click)="add()" i18n="@@common.add">Add</button>
+        </div>
+      }
+    </section>
+  </div>
+}

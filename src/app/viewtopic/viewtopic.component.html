@@ -11,9 +11,14 @@
   <div class="main-header">
     <div style="display: flex; justify-content: space-between; align-items: center;">
       <h1><span>{{ topic().name }}</span></h1>
-      @if (topic().can_edit && !editingTopic()) {
-        <span style="font-size: 0.8em; margin-right: 10px;"><a href="#" class="topic-edit" (click)="editTopic($event)" i18n="@@viewtopic.editTopic">Edit</a></span>
-      }
+      <span class="topic-title-actions">
+        @if (manageableEntity(); as entity) {
+          <app-entity-access [entityType]="entity.entity_type" [entityId]="entity.entity_id" />
+        }
+        @if (topic().can_edit && !editingTopic()) {
+          <span style="font-size: 0.8em; margin-right: 10px;"><a href="#" class="topic-edit" (click)="editTopic($event)" i18n="@@viewtopic.editTopic">Edit</a></span>
+        }
+      </span>
     </div>
   </div>
 
@@ -181,9 +186,6 @@
         </div>
       </div>
     </div>
-  }
-  @if (manageableEntity(); as entity) {
-    <app-entity-access [entityType]="entity.entity_type" [entityId]="entity.entity_id" />
   }
 
   <div [class.content-blurred]="shouldBlur">

@@ -1,5 +1,24 @@
+/* Inline-block so the lock button sits among a page's other header buttons. */
+:host {
+  display: inline-block;
+}
+
 .entity-access {
-  margin-top: 1.5rem;
+  position: relative;
+  width: min(600px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.entity-access-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .entity-access-hint {

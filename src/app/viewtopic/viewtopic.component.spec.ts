@@ -322,6 +322,7 @@ describe('ViewtopicComponent', () => {
       const access = panel().componentInstance as MockEntityAccessComponent;
       expect(access.entityType).toBe('character');
       expect(access.entityId).toBe(42);
+      expect(fixture.nativeElement.querySelector('.main-header .topic-title-actions app-entity-access')).not.toBeNull();
     });
 
     it('hides the panel when the viewer may not manage access', () => {

@@ -56,3 +56,10 @@
 .save-error {
   color: #b00020;
 }
+
+.profile-preview-toggle {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1em 0;
+}
