@@ -34,6 +34,9 @@
       @if (canDelete()) {
         <button type="button" class="button chronology-delete" (click)="deleteChronology()" i18n="@@chronologyTimeline.delete">Delete chronology</button>
       }
+      @if (canManageAccess()) {
+        <app-entity-access entityType="chronology" [entityId]="ch.id" />
+      }
     </div>
   </div>
 
@@ -63,9 +66,5 @@
   }
   @if (showChronologyForm()) {
     <app-chronology-form-modal [chronology]="ch" (saved)="onChronologySaved()" (closed)="showChronologyForm.set(false)" />
-  }
-
-  @if (canManageAccess()) {
-    <app-entity-access entityType="chronology" [entityId]="ch.id" />
   }
 }

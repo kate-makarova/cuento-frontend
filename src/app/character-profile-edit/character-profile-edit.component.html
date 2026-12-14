@@ -3,7 +3,7 @@
 } @else {
   <h1><span i18n="@@characterprofileedit.titleEdit">Edit Character Profile</span></h1>
 }
-<p class="profile-preview-toggle">
+<div class="profile-preview-toggle">
   <button type="button" class="button" (click)="togglePreview()" [attr.aria-expanded]="previewOpen()">
     @if (previewOpen()) {
       <span i18n="@@characterprofileedit.hidePreview">Hide preview</span>
@@ -11,7 +11,10 @@
       <span i18n="@@characterprofileedit.showPreview">Preview</span>
     }
   </button>
-</p>
+  @if (accessEntity(); as entity) {
+    <app-entity-access [entityType]="entity.type" [entityId]="entity.id" />
+  }
+</div>
 @if (previewOpen()) {
   <aside class="profile-preview-panel" aria-labelledby="profile-preview-title">
     <h2>
@@ -130,9 +133,6 @@
       <p class="save-error" role="alert">{{ message }}</p>
     }
   </form>
-  @if (accessEntity(); as entity) {
-    <app-entity-access [entityType]="entity.type" [entityId]="entity.id" />
-  }
 </div>
 
 @if (leave.modalOpen()) {

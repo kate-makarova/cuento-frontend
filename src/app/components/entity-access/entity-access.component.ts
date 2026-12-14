@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, Subscription, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import { PermissionService } from '../../services/permission.service';
 import { UserService } from '../../services/user.service';
@@ -26,8 +26,9 @@ const SEARCHED_SUBJECTS: EntitySubjectType[] = ['user', 'character'];
 /**
  * Lists and edits who was given access to one chronology, playlist, map, faction, character,
  * character profile, mask, wanted character or scene: a user, a character (its current owner), a faction (owners of its
- * active characters, sub-factions included) or a role. Each change is saved at once, so there is
- * nothing unsaved to guard.
+ * active characters, sub-factions included) or a role. Shown as a lock button that opens the list in
+ * a modal; the list is loaded on opening. Each change is saved at once, so there is nothing unsaved
+ * to guard.
  */
 @Component({
   selector: 'app-entity-access',
@@ -45,6 +46,7 @@ export class EntityAccessComponent {
   readonly entityType = input.required<string>();
   readonly entityId = input.required<number>();
 
+  readonly open = signal(false);
   readonly access = signal<EntityAccess | null>(null);
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
@@ -73,12 +75,14 @@ export class EntityAccessComponent {
   readonly canAdd = computed(() => this.subject() !== null && this.action() !== '' && !this.busy());
 
   private readonly searches = new Subject<string>();
+  private loading?: Subscription;
 
   constructor() {
+    // Another entity in the same component (e.g. the next topic) closes the modal opened for the last one.
     effect(() => {
-      const type = this.entityType();
-      const id = this.entityId();
-      untracked(() => this.load(type, id));
+      this.entityType();
+      this.entityId();
+      untracked(() => this.closeModal());
     });
     this.searches.pipe(
       debounceTime(200),
@@ -86,6 +90,22 @@ export class EntityAccessComponent {
       switchMap(term => this.search(term)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(results => this.searchResults.set(results));
+  }
+
+  openModal() {
+    this.open.set(true);
+    this.load(this.entityType(), this.entityId());
+  }
+
+  @HostListener('document:keydown.escape')
+  closeModal() {
+    this.loading?.unsubscribe();
+    this.open.set(false);
+    this.access.set(null);
+    this.error.set(null);
+    this.subject.set(null);
+    this.searchTerm.set('');
+    this.searchResults.set([]);
   }
 
   setSubjectType(type: string) {
@@ -132,7 +152,8 @@ export class EntityAccessComponent {
 
   private load(type: string, id: number) {
     this.access.set(null);
-    this.permissionService.getEntityAccess(type, id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loading?.unsubscribe();
+    this.loading = this.permissionService.getEntityAccess(type, id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: access => this.setAccess(access),
       error: err => this.fail(err),
     });

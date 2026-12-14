@@ -8,6 +8,7 @@ describe('EntityAccessComponent', () => {
   let fixture: ComponentFixture<EntityAccessComponent>;
   let access: EntityAccess;
   let posts: { endpoint: string; body: unknown }[];
+  let gets: string[];
   let postResult: () => Observable<unknown>;
 
   beforeEach(() => {
@@ -17,9 +18,11 @@ describe('EntityAccessComponent', () => {
       roles: [{ id: 1, name: 'guest' }, { id: 2, name: 'user' }],
     };
     posts = [];
+    gets = [];
     postResult = () => of(access);
     const api = {
       get: (endpoint: string) => {
+        gets.push(endpoint);
         if (endpoint === 'entity-access/chronology/5') return of(access);
         if (endpoint.startsWith('user/autocomplete/')) return of([{ id: 7, username: 'Bran', avatar: null }]);
         if (endpoint === 'factions/get') return of([{ id: 3, name: 'House' }]);
@@ -34,13 +37,22 @@ describe('EntityAccessComponent', () => {
       imports: [EntityAccessComponent],
       providers: [{ provide: ApiService, useValue: api }],
     });
+    createAndOpen();
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const openButton = () => el().querySelector('.entity-access-open') as HTMLButtonElement;
+  function create() {
     fixture = TestBed.createComponent(EntityAccessComponent);
     fixture.componentRef.setInput('entityType', 'chronology');
     fixture.componentRef.setInput('entityId', 5);
     fixture.detectChanges();
-  });
-
-  const el = () => fixture.nativeElement as HTMLElement;
+  }
+  function createAndOpen() {
+    create();
+    openButton().click();
+    fixture.detectChanges();
+  }
   const selects = () => el().querySelectorAll('.entity-access-add select') as NodeListOf<HTMLSelectElement>;
   const choose = (select: HTMLSelectElement, value: string) => {
     select.value = value;
@@ -48,6 +60,58 @@ describe('EntityAccessComponent', () => {
     fixture.detectChanges();
   };
   const addButton = () => el().querySelector('.entity-access-submit') as HTMLButtonElement;
+
+  it('shows only the lock button and loads nothing until it is clicked', () => {
+    gets = [];
+    create();
+    expect(openButton().textContent).toContain('🔒');
+    expect(openButton().textContent).toContain('Access');
+    expect(el().querySelector('.modal-overlay')).toBeNull();
+    expect(gets).toEqual([]);
+
+    openButton().click();
+    fixture.detectChanges();
+    expect(gets).toEqual(['entity-access/chronology/5']);
+    expect(el().querySelector('.modal-overlay .entity-access')).not.toBeNull();
+  });
+
+  const closers: [string, () => void][] = [
+    ['the × button', () => (el().querySelector('.entity-access-close') as HTMLButtonElement).click()],
+    ['a click on the backdrop', () => (el().querySelector('.modal-overlay') as HTMLElement).click()],
+    ['Escape', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+  ];
+  for (const [name, close] of closers) {
+    it(`closes with ${name}`, () => {
+      close();
+      fixture.detectChanges();
+      expect(el().querySelector('.modal-overlay')).toBeNull();
+      expect(openButton()).not.toBeNull();
+    });
+  }
+
+  it('stays open when clicking inside the dialog', () => {
+    (el().querySelector('.entity-access h2') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(el().querySelector('.modal-overlay')).not.toBeNull();
+  });
+
+  it('drops a half-filled choice on close and reloads on reopening', () => {
+    choose(selects()[0], 'role');
+    choose(selects()[1], '2');
+    (el().querySelector('.entity-access-close') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    gets = [];
+    openButton().click();
+    fixture.detectChanges();
+    expect(gets).toEqual(['entity-access/chronology/5']);
+    expect(fixture.componentInstance.subject()).toBeNull();
+  });
+
+  it('closes when it is pointed at another item', () => {
+    fixture.componentRef.setInput('entityId', 6);
+    fixture.detectChanges();
+    expect(el().querySelector('.modal-overlay')).toBeNull();
+  });
 
   it('lists the grants with labels', () => {
     const grant = el().querySelector('.entity-access-grant')!;
@@ -57,10 +121,7 @@ describe('EntityAccessComponent', () => {
 
   it('says so when nobody has access', () => {
     access.grants = [];
-    fixture = TestBed.createComponent(EntityAccessComponent);
-    fixture.componentRef.setInput('entityType', 'chronology');
-    fixture.componentRef.setInput('entityId', 5);
-    fixture.detectChanges();
+    createAndOpen();
     expect(el().querySelector('.entity-access-empty')).not.toBeNull();
   });
 

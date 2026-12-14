@@ -290,6 +290,7 @@ describe('CharacterProfileEditComponent – access panel', () => {
     const panel = accessPanel().componentInstance as MockEntityAccessComponent;
     expect(panel.entityType).toBe('character_profile');
     expect(panel.entityId).toBe(3);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.profile-preview-toggle app-entity-access')).not.toBeNull();
   });
 
   it('shows the panel for a mask under the mask type', () => {

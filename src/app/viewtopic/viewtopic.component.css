@@ -21,3 +21,9 @@
 .reaction-chip:hover .reaction-remove-btn {
   display: inline-flex;
 }
+
+.topic-title-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}

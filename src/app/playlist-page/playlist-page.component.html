@@ -17,6 +17,9 @@
               i18n-title="@@playlist.openPlayerHint" title="Plays direct audio files and SoundCloud tracks one after another; tracks from other services are skipped."
               i18n="@@playlist.openPlayer">Open player</button>
     }
+    @if (p.can_manage_access) {
+      <app-entity-access entityType="playlist" [entityId]="p.id" />
+    }
   </div>
 
   @if (editing()) {
@@ -36,9 +39,5 @@
         <li class="playlist-empty" i18n="@@playlist.empty">This playlist has no tracks yet.</li>
       }
     </ol>
-  }
-
-  @if (p.can_manage_access) {
-    <app-entity-access entityType="playlist" [entityId]="p.id" />
   }
 }
