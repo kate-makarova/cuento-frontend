@@ -30,6 +30,8 @@
       @if (showEditActions()) {
         <button type="button" class="button chronology-add-event" (click)="openEventForm(null, null)" i18n="@@chronologyTimeline.addEvent">Add event</button>
         <button type="button" class="button chronology-edit" (click)="showChronologyForm.set(true)" i18n="@@chronologyTimeline.edit">Edit chronology</button>
+      }
+      @if (canDelete()) {
         <button type="button" class="button chronology-delete" (click)="deleteChronology()" i18n="@@chronologyTimeline.delete">Delete chronology</button>
       }
     </div>
@@ -61,5 +63,9 @@
   }
   @if (showChronologyForm()) {
     <app-chronology-form-modal [chronology]="ch" (saved)="onChronologySaved()" (closed)="showChronologyForm.set(false)" />
+  }
+
+  @if (canManageAccess()) {
+    <app-entity-access entityType="chronology" [entityId]="ch.id" />
   }
 }

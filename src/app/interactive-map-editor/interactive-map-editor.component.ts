@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { MapMarkType, MapMark, MapConfig } from '../models/InteractiveMap';
 import { InteractiveMapService } from '../services/interactive-map.service';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
 
 const INSTRUMENT_PANEL_HEIGHT = 44;
 const RULER_TOP_HEIGHT = 24;
@@ -12,7 +13,7 @@ const RULER_LEFT_WIDTH = 52;
 @Component({
   selector: 'app-interactive-map-editor',
   standalone: true,
-  imports: [FormsModule, DecimalPipe],
+  imports: [FormsModule, DecimalPipe, EntityAccessComponent],
   templateUrl: './interactive-map-editor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './interactive-map-editor.component.css'
@@ -24,6 +25,8 @@ export class InteractiveMapEditorComponent implements AfterViewInit, OnInit {
   private mapService = inject(InteractiveMapService);
 
   mapId: number | null = null;
+  /** The map's id when the viewer may manage who else can edit it. */
+  accessMapId = signal<number | null>(null);
   saveState = signal<'idle' | 'saving' | 'saved' | 'error'>('idle');
   loading = signal(false);
 
@@ -286,6 +289,7 @@ export class InteractiveMapEditorComponent implements AfterViewInit, OnInit {
           return;
         }
         this.isPublic = map.is_public;
+        this.accessMapId.set(map.can_manage_access ? map.id : null);
         this.rawConfigText = JSON.stringify(map.config, null, 2);
         this.applyRawConfig();
         this.loading.set(false);

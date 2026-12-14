@@ -1,0 +1,34 @@
+<div class="modal-overlay" (click)="close()">
+  <div class="modal-content faction-edit" (click)="$event.stopPropagation()">
+    <h2 i18n="@@factionEdit.title">Edit faction</h2>
+
+    @if (error()) {
+      <p class="faction-edit-error" role="alert">{{ error() }}</p>
+    }
+
+    <form (submit)="submit(); $event.preventDefault()">
+      <div class="form-group">
+        <label for="faction-edit-name" i18n="@@faction.name">Name</label>
+        <input id="faction-edit-name" type="text" name="name" maxlength="255" required
+               [ngModel]="name()" (ngModelChange)="name.set($event)" />
+      </div>
+      <div class="form-group">
+        <label for="faction-edit-icon" i18n="@@faction.icon">Icon</label>
+        <input id="faction-edit-icon" type="text" name="icon" [ngModel]="icon()" (ngModelChange)="icon.set($event)" />
+      </div>
+      <div class="form-group">
+        <label for="faction-edit-description" i18n="@@faction.description">Description</label>
+        <textarea id="faction-edit-description" name="description" rows="8"
+                  [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
+      </div>
+      <div class="buttons">
+        <button type="submit" class="button" [disabled]="busy()" i18n="@@common.save">Save</button>
+        <button type="button" class="button faction-edit-cancel" (click)="close()" i18n="@@common.cancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+@if (leave.modalOpen()) {
+  <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
+}

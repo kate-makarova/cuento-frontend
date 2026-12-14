@@ -84,6 +84,11 @@ export class FactionService {
     return this.apiService.post<Faction>(`faction/update/${id}`, payload);
   }
 
+  /** Changes only what a faction's page lets its editors change. */
+  updateFactionDetails(id: number, details: { name: string; description: string; icon: string }): Observable<Faction> {
+    return this.apiService.post<Faction>(`faction/update/${id}`, details);
+  }
+
   updateFactionStatus(id: number, faction_status: number): Observable<Faction> {
     return this.apiService.post<Faction>(`faction/update/${id}`, { faction_status });
   }

@@ -1,3 +1,5 @@
+import { EntityAccessFlags } from './Permission';
+
 export type AssociationTargetType = 'character' | 'wanted_character' | 'episode';
 export type AssociationStatus = 'pending' | 'approved' | 'declined';
 
@@ -11,13 +13,12 @@ export interface PlaylistEntry {
   player_html: string;
 }
 
-export interface Playlist {
+export interface Playlist extends EntityAccessFlags {
   id: number;
   name: string;
   created_by: number;
   owner_name: string;
   entries: PlaylistEntry[];
-  can_edit: boolean;
 }
 
 /** A playlist attached to a character, wanted character or scene. topic_id is set for scenes and wanted characters. */

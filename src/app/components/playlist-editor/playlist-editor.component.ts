@@ -34,6 +34,7 @@ export class PlaylistEditorComponent {
   deleted = output<void>();
 
   playlist = signal<Playlist | null>(null);
+  canDelete = computed(() => this.playlist()?.can_delete ?? false);
   name = signal('');
   /** The service every new track's link is from: one choice for all rows. */
   newSource = signal('');

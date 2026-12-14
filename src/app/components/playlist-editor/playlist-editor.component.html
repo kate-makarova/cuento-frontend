@@ -10,7 +10,9 @@
         <input type="text" name="name" maxlength="255" [ngModel]="name()" (ngModelChange)="name.set($event)" />
       </label>
       <button type="submit" class="button" [disabled]="busy()" i18n="@@playlistEditor.rename">Rename</button>
-      <button type="button" class="button btn-deactivate playlist-delete" [disabled]="busy()" (click)="deletePlaylist()" i18n="@@playlistEditor.delete">Delete playlist</button>
+      @if (canDelete()) {
+        <button type="button" class="button btn-deactivate playlist-delete" [disabled]="busy()" (click)="deletePlaylist()" i18n="@@playlistEditor.delete">Delete playlist</button>
+      }
     </form>
 
     <ol class="playlist-editor-tracks">

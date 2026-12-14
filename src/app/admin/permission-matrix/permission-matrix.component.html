@@ -1,45 +1,82 @@
 <div class="permission-matrix-container">
-  <h2>Permission Matrix</h2>
+  <h2 i18n="@@permissions.title">Permissions</h2>
 
-  <form (submit)="saveMatrix(); $event.preventDefault()">
-    @for (key of matrixKeys(); track key) {
-      <fieldset class="matrix-group">
-        <legend>Permissions: {{ getPermissionTypeName(key) }}</legend>
-        <div class="table-wrapper">
-          <table class="permission-table">
-            <thead>
-              <tr>
-                <th>Permission</th>
-                @for (role of roles(); track role[0]) {
-                  <th>{{ role[1] }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (permission of getPermissionsFor(key); track permission[0]) {
-                <tr>
-                  <td>{{ permission[1] }}</td>
-                  @for (role of roles(); track role[0]) {
-                    <td>
-                      <input
-                        type="checkbox"
-                        [name]="key + '.' + role[1] + '.' + permission[0]"
-                        [(ngModel)]="getMatrixFor(key).matrix[permission[0]][+role[0]]"
-                      />
-                    </td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+  @if (loadFailed()) {
+    <p class="permission-load-error" i18n="@@permissions.loadFailed">Could not load the permissions. Please reload the page.</p>
+  }
+
+  @if (data()) {
+    <form (submit)="saveMatrix(); $event.preventDefault()">
+      <fieldset class="matrix-group" id="permissions-subforums">
+        <legend i18n="@@permissions.subforums">Subforums</legend>
+        <p class="matrix-hint" i18n="@@permissions.subforumsHint">Topics and posts in each subforum. Editing characters, wanted characters and scenes is set in the section below, but still needs read access here. Members listed on a private subforum also get its standard permissions.</p>
+        <label class="matrix-picker">
+          <span i18n="@@permissions.subforum">Subforum</span>
+          <select (change)="selectSubforum($any($event.target).value)">
+            @for (subforum of subforums(); track subforum.id) {
+              <option [value]="subforum.id" [selected]="subforum.id === selectedSubforumId()">{{ subforum.name }}</option>
+            }
+          </select>
+        </label>
+        <app-permission-table [roles]="roles()" [rows]="subforumRows()" firstHeading="Permission" i18n-firstHeading="@@permissions.permission"
+          (toggle)="toggleRolePermission($event)" (fix)="fixMissingEndpoints($event)" />
+        @if (subforumNotice(); as notice) {
+          <p class="matrix-notice" role="status">{{ notice.text }}</p>
+        }
       </fieldset>
-    }
 
-    <div class="form-actions">
-      <app-save-button type="submit" [state]="saveState()">
-        <span i18n="@@common.save">Save</span>
-      </app-save-button>
-    </div>
-  </form>
+      <fieldset class="matrix-group" id="permissions-entities">
+        <legend i18n="@@permissions.entities">Characters, scenes and other items</legend>
+        <p class="matrix-hint" i18n="@@permissions.entitiesHint">"All" applies to every item, "Own" only to the role members' own items. Access to a single item is given on that item's page.</p>
+        <div class="matrix-tabs" role="tablist">
+          @for (type of entityTypes(); track type.type) {
+            <button type="button" role="tab" class="matrix-tab" [class.matrix-tab--active]="type.type === selectedEntityType()"
+              [attr.aria-selected]="type.type === selectedEntityType()" (click)="selectEntityType(type.type)">{{ type.label }}</button>
+          }
+        </div>
+        <app-permission-table [roles]="roles()" [rows]="entityRows()" [subColumns]="entityColumns()" [subColumnsPerRole]="2"
+          firstHeading="Action" i18n-firstHeading="@@permissions.action" (toggle)="toggleEntityGrant($event)" (fix)="fixMissingEndpoints($event)" />
+        @if (entityNotice(); as notice) {
+          <p class="matrix-notice" role="status">{{ notice.text }}</p>
+        }
+      </fieldset>
+
+      <fieldset class="matrix-group" id="permissions-interface">
+        <legend i18n="@@permissions.interface">Interface</legend>
+        <app-permission-table [roles]="roles()" [rows]="frontendRows()" firstHeading="Permission" i18n-firstHeading="@@permissions.permission"
+          (toggle)="toggleRolePermission($event)" />
+      </fieldset>
+
+      <fieldset class="matrix-group" id="permissions-general">
+        <legend i18n="@@permissions.general">General</legend>
+        <app-permission-table [roles]="roles()" [rows]="backendRows()" firstHeading="Permission" i18n-firstHeading="@@permissions.permission"
+          (toggle)="toggleRolePermission($event)" />
+      </fieldset>
+
+      <details class="matrix-group matrix-advanced" id="permissions-advanced" (toggle)="onAdvancedToggle($event)">
+        <summary>
+          <span i18n="@@permissions.advanced">Advanced: endpoint permissions</span>
+          @if (showEndpointChanges()) {
+            <span class="matrix-advanced-changes" i18n="@@permissions.advancedChanges">{endpointChanges(), plural, =1 {(1 change)} other {({{endpointChanges()}} changes)}}</span>
+          }
+        </summary>
+        <p class="matrix-hint" i18n="@@permissions.advancedHint">Which roles may call each server endpoint at all. The sections above decide the rest.</p>
+        @if (advancedNotice(); as notice) {
+          <p class="matrix-notice matrix-notice--warning" role="alert">{{ notice.text }}</p>
+        }
+        <app-permission-table [roles]="roles()" [rows]="endpointRows()" firstHeading="Endpoint" i18n-firstHeading="@@permissions.endpoint"
+          (toggle)="toggleRolePermission($event)" />
+      </details>
+
+      <div class="form-actions">
+        <app-save-button type="submit" [state]="saveState()">
+          <span i18n="@@common.save">Save</span>
+        </app-save-button>
+      </div>
+    </form>
+  }
+
+  @if (leave.modalOpen()) {
+    <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
+  }
 </div>

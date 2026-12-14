@@ -18,6 +18,7 @@ import { ApiService } from '../services/api.service';
 import { By } from '@angular/platform-browser';
 import { EpisodeCreateComponent } from '../episode-create/episode-create.component';
 import { CharacterCreateComponent } from '../character-create/character-create.component';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
 
 @Component({
   selector: 'app-episode-create',
@@ -45,6 +46,16 @@ class MockCharacterCreateComponent {
   @Output() cancel = new EventEmitter<void>();
   @Input() canDelete = false;
   @Output() deleteTopic = new EventEmitter<void>();
+}
+
+@Component({
+  selector: 'app-entity-access',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: ''
+})
+class MockEntityAccessComponent {
+  @Input() entityType = '';
+  @Input() entityId = 0;
 }
 
 describe('ViewtopicComponent', () => {
@@ -130,8 +141,8 @@ describe('ViewtopicComponent', () => {
       ]
     })
     .overrideComponent(ViewtopicComponent, {
-      remove: { imports: [EpisodeCreateComponent, CharacterCreateComponent] },
-      add: { imports: [MockEpisodeCreateComponent, MockCharacterCreateComponent] }
+      remove: { imports: [EpisodeCreateComponent, CharacterCreateComponent, EntityAccessComponent] },
+      add: { imports: [MockEpisodeCreateComponent, MockCharacterCreateComponent, MockEntityAccessComponent] }
     })
     .compileComponents();
 
@@ -293,6 +304,40 @@ describe('ViewtopicComponent', () => {
 
       expect(modal()).toBeNull();
       expect(topicServiceSpy.deleteTopic).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('entity access panel', () => {
+    const panel = () => fixture.debugElement.query(By.directive(MockEntityAccessComponent));
+    const showCharacterTopic = (canManageAccess: boolean) => {
+      topicSignal.set({
+        ...mockTopic, id: 1, type: TopicType.character, character: {} as any, can_edit: true,
+        entity_access: { entity_type: 'character', entity_id: 42, can_manage_access: canManageAccess },
+      });
+      fixture.detectChanges();
+    };
+
+    it('shows the panel for the entity behind the topic when the viewer may manage access', () => {
+      showCharacterTopic(true);
+      const access = panel().componentInstance as MockEntityAccessComponent;
+      expect(access.entityType).toBe('character');
+      expect(access.entityId).toBe(42);
+    });
+
+    it('hides the panel when the viewer may not manage access', () => {
+      showCharacterTopic(false);
+      expect(panel()).toBeNull();
+    });
+
+    it('hides the panel on a topic without an entity', () => {
+      expect(panel()).toBeNull();
+    });
+
+    it('hides the panel while the topic is being edited', () => {
+      showCharacterTopic(true);
+      component.editTopic(new Event('click'));
+      fixture.detectChanges();
+      expect(panel()).toBeNull();
     });
   });
 

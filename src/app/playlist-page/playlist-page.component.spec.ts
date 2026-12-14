@@ -16,7 +16,7 @@ describe('PlaylistPageComponent', () => {
 
   beforeEach(async () => {
     playlist = {
-      id: 4, name: 'Battle themes', created_by: 2, owner_name: 'member', can_edit: false,
+      id: 4, name: 'Battle themes', created_by: 2, owner_name: 'member', can_edit: false, can_delete: false, can_manage_access: false,
       entries: [
         { id: 10, title: 'Charge', url: 'https://x.com/charge.mp3', source_site: null, position: 1,
           player_html: '<audio src="https://x.com/charge.mp3" controls="true" preload="metadata">https://x.com/charge.mp3</audio>' },

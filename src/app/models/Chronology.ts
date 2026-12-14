@@ -1,6 +1,7 @@
 import { CharacterShort } from './Character';
+import { EntityAccessFlags } from './Permission';
 
-export interface Chronology {
+export interface Chronology extends EntityAccessFlags {
   id: number;
   title: string;
   faction_id: number | null;
@@ -9,7 +10,6 @@ export interface Chronology {
   episode_date_field: string | null;
   episode_description_field: string | null;
   created_by: number;
-  can_edit: boolean;
 }
 
 export interface ChronologyListItem {
@@ -103,6 +103,8 @@ export interface FactionPage {
   level: number;
   icon: string | null;
   description_html: string;
+  /** BBCode source, for the edit form. */
+  description: string;
   parent_id: number | null;
   parent_name: string | null;
   faction_status: number;
@@ -111,6 +113,7 @@ export interface FactionPage {
 export interface FactionPageResponse {
   faction: FactionPage;
   can_create_chronology: boolean;
+  access: EntityAccessFlags;
 }
 
 export interface EpisodeAutocompleteItem {

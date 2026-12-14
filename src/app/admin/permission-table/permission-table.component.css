@@ -1,0 +1,75 @@
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.permission-table {
+  border-collapse: collapse;
+}
+
+.permission-table th,
+.permission-table td {
+  padding: 0.25rem 0.6rem;
+  text-align: center;
+}
+
+.permission-table td:first-child,
+.permission-table th:first-child {
+  text-align: left;
+}
+
+.permission-subcolumn {
+  font-weight: normal;
+  font-size: 0.85em;
+}
+
+.permission-cell--auto {
+  background: rgba(13, 110, 253, 0.12);
+}
+
+.permission-auto-mark {
+  margin-left: 0.2rem;
+  color: #0d6efd;
+  cursor: help;
+}
+
+.permission-table td {
+  position: relative;
+}
+
+.permission-warning {
+  margin-left: 0.2rem;
+  color: #d39e00;
+  cursor: help;
+}
+
+/* Shown while the sign is hovered or focused (tap focuses it on touch screens), so its button stays reachable. */
+.permission-warning-popover {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 16rem;
+  max-width: 24rem;
+  padding: 0.5rem 0.75rem;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid #d39e00;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  text-align: left;
+  font-size: 0.85rem;
+  white-space: normal;
+  cursor: default;
+}
+
+.permission-warning:hover .permission-warning-popover,
+.permission-warning:focus-within .permission-warning-popover {
+  display: block;
+}
+
+.permission-warning-popover ul {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+}

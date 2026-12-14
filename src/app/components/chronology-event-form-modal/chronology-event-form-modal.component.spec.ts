@@ -7,7 +7,7 @@ import { makeChronologyEvent } from '../../services/chronology.testing';
 
 const chronology: Chronology = {
   id: 5, title: 'Ages', faction_id: null, faction_name: null, free_format_date_id: 1,
-  episode_date_field: 'when', episode_description_field: 'summary', created_by: 2, can_edit: true,
+  episode_date_field: 'when', episode_description_field: 'summary', created_by: 2, can_edit: true, can_delete: true, can_manage_access: false,
 };
 
 const calendar = {

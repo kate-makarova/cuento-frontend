@@ -15,11 +15,12 @@ import { isPlayableSource } from '../utils/playable-tracks';
  * Open player hands the playlist to the floating player, which plays direct audio files and SoundCloud tracks,
  * skipping other services. A track started on the page pauses the floating player, and the other way round.
  */
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
 @Component({
   selector: 'app-playlist-page',
   standalone: true,
   host: { class: 'pun-page' },
-  imports: [RouterLink, PlaylistEditorComponent, SafeHtmlPipe, TrackPlayerDirective],
+  imports: [RouterLink, PlaylistEditorComponent, SafeHtmlPipe, TrackPlayerDirective, EntityAccessComponent],
   templateUrl: './playlist-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -12,7 +12,7 @@ function entry(id: number, sourceSite: string | null, title: string | null = nul
 }
 
 function playlist(entries: PlaylistEntry[]): Playlist {
-  return { id: 4, name: 'Battle themes', created_by: 2, owner_name: 'member', can_edit: false, entries };
+  return { id: 4, name: 'Battle themes', created_by: 2, owner_name: 'member', can_edit: false, can_delete: false, can_manage_access: false, entries };
 }
 
 describe('formatPlayerTime', () => {

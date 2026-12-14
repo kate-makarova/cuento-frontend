@@ -1,49 +1,62 @@
-.btn-save {
-  padding: 0.5rem 1.25rem;
-  min-width: 90px;
-  color: white;
-  border: none;
+.matrix-group {
+  margin-bottom: 1.5rem;
+}
+
+.matrix-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.matrix-picker {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.matrix-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.matrix-tab {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid currentColor;
+  background: none;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 0.95rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s;
 }
 
-.btn-save--idle,
-.btn-save--loading {
-  background-color: #007bff;
+.matrix-tab--active {
+  font-weight: bold;
 }
 
-.btn-save--idle:hover {
-  background-color: #0069d9;
+.matrix-advanced summary {
+  cursor: pointer;
+  font-weight: bold;
+  margin-bottom: 0.75rem;
 }
 
-.btn-save--success {
-  background-color: #28a745;
+.matrix-advanced-changes {
+  font-weight: normal;
+  margin-left: 0.4rem;
 }
 
-.btn-save--error {
-  background-color: #dc3545;
+.matrix-notice {
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid #0d6efd;
+  font-size: 0.9em;
 }
 
-.btn-save:disabled {
-  cursor: not-allowed;
-  opacity: 0.85;
+.matrix-notice--warning {
+  margin: 0 0 0.75rem;
+  border-left-color: #dc3545;
 }
 
-.spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-  display: inline-block;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
+.permission-load-error {
+  color: #dc3545;
 }
