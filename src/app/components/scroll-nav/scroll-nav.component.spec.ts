@@ -5,7 +5,7 @@ import { Playlist } from '../../models/Playlist';
 
 describe('ScrollNavComponent', () => {
   const playlist: Playlist = {
-    id: 4, name: 'Battle themes', created_by: 2, owner_name: 'member', can_edit: false,
+    id: 4, name: 'Battle themes', created_by: 2, owner_name: 'member', can_edit: false, can_delete: false, can_manage_access: false,
     entries: [{ id: 1, title: null, url: 'https://x.com/1.mp3', source_site: null, position: 1, player_html: '' }],
   };
 

@@ -37,4 +37,8 @@
       }
     </ol>
   }
+
+  @if (p.can_manage_access) {
+    <app-entity-access entityType="playlist" [entityId]="p.id" />
+  }
 }

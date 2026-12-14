@@ -17,7 +17,7 @@ describe('ChronologyTimelineComponent', () => {
   beforeEach(async () => {
     chronology = {
       id: 5, title: 'Ages of the Realm', faction_id: 3, faction_name: 'House', free_format_date_id: 1,
-      episode_date_field: null, episode_description_field: null, created_by: 2, can_edit: false,
+      episode_date_field: null, episode_description_field: null, created_by: 2, can_edit: false, can_delete: false, can_manage_access: false,
     };
     eventPages = [];
     eventRequests = [];
@@ -117,6 +117,7 @@ describe('ChronologyTimelineComponent', () => {
 
   it('keeps edit controls hidden from editors until edit mode is on', async () => {
     chronology.can_edit = true;
+    chronology.can_delete = true;
     eventPages.push({ events: [makeChronologyEvent(1)], has_more: false });
     await harness.navigateByUrl('/chronology/5');
 
@@ -137,6 +138,28 @@ describe('ChronologyTimelineComponent', () => {
 
     click('.chronology-edit-mode');
     expect(el().querySelector('.chronology-event-actions')).toBeNull();
+  });
+
+  it('hides "Delete chronology" from editors who may not delete it', async () => {
+    chronology.can_edit = true;
+    eventPages.push({ events: [], has_more: false });
+    await harness.navigateByUrl('/chronology/5');
+    click('.chronology-edit-mode');
+    expect(el().querySelector('.chronology-edit')).not.toBeNull();
+    expect(el().querySelector('.chronology-delete')).toBeNull();
+  });
+
+  it('hides the access panel from those who do not manage access', async () => {
+    eventPages.push({ events: [], has_more: false });
+    await harness.navigateByUrl('/chronology/5');
+    expect(el().querySelector('app-entity-access')).toBeNull();
+  });
+
+  it('shows the access panel to those who manage access', async () => {
+    chronology.can_manage_access = true;
+    eventPages.push({ events: [], has_more: false });
+    await harness.navigateByUrl('/chronology/5');
+    expect(el().querySelector('app-entity-access')).not.toBeNull();
   });
 
   it('opens the event form inside a group from "Add nested event", and expands the group', async () => {

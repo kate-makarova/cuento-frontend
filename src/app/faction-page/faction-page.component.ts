@@ -6,6 +6,9 @@ import { ChronologyListBlockComponent } from '../components/chronology-list-bloc
 import { FactionPage } from '../models/Chronology';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { RouterLinksDirective } from '../directives/router-links.directive';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
+import { FactionEditModalComponent } from '../components/faction-edit-modal/faction-edit-modal.component';
+import { EntityAccessFlags } from '../models/Permission';
 
 const FACTION_PENDING = 2;
 
@@ -14,7 +17,7 @@ const FACTION_PENDING = 2;
   selector: 'app-faction-page',
   standalone: true,
   host: { class: 'pun-page' },
-  imports: [RouterLink, RouterLinksDirective, SafeHtmlPipe, ChronologyListBlockComponent],
+  imports: [RouterLink, RouterLinksDirective, SafeHtmlPipe, ChronologyListBlockComponent, EntityAccessComponent, FactionEditModalComponent],
   templateUrl: './faction-page.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -24,8 +27,11 @@ export class FactionPageComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   faction = signal<FactionPage | null>(null);
+  access = signal<EntityAccessFlags | null>(null);
   isPending = signal(false);
   notFound = signal(false);
+  editing = signal(false);
+  private factionId = 0;
 
   ngOnInit() {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -33,15 +39,23 @@ export class FactionPageComponent implements OnInit {
     });
   }
 
+  onSaved() {
+    this.editing.set(false);
+    this.load(this.factionId);
+  }
+
   private load(id: number) {
+    this.factionId = id;
     this.notFound.set(false);
-    this.chronologyService.factionPage(id).subscribe({
+    this.chronologyService.factionPage(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.faction.set(res.faction);
+        this.access.set(res.access);
         this.isPending.set(res.faction.faction_status === FACTION_PENDING);
       },
       error: () => {
         this.faction.set(null);
+        this.access.set(null);
         this.notFound.set(true);
       },
     });

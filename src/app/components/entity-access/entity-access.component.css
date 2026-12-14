@@ -1,0 +1,55 @@
+.entity-access {
+  margin-top: 1.5rem;
+}
+
+.entity-access-hint {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.entity-access-error {
+  color: #dc3545;
+}
+
+.entity-access-list {
+  list-style: none;
+  padding: 0;
+}
+
+.entity-access-grant {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.2rem 0;
+}
+
+.entity-access-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.entity-access-search {
+  position: relative;
+}
+
+.entity-access-results {
+  position: absolute;
+  z-index: 10;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-color, #fff);
+  border: 1px solid #ccc;
+  min-width: 100%;
+}
+
+.entity-access-results button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}

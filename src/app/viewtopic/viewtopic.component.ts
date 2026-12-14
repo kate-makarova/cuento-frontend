@@ -36,6 +36,7 @@ import { UserInfoComponent } from '../components/user-info/user-info.component';
 import { StandardWarning } from '../models/StandardWarning';
 import { FormsModule } from '@angular/forms';
 import { PostSidebarComponent } from '../components/post-sidebar/post-sidebar.component';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
 
 function coerceToPage(value: unknown): number {
   const num = numberAttribute(value, 1);
@@ -64,7 +65,8 @@ function coerceToPage(value: unknown): number {
     CodeCopyDirective,
     UserInfoComponent,
     FormsModule,
-    PostSidebarComponent],
+    PostSidebarComponent,
+    EntityAccessComponent],
   templateUrl: './viewtopic.component.html',
   styleUrl: './viewtopic.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -405,6 +407,12 @@ export class ViewtopicComponent implements OnInit, OnDestroy, ConfirmsLeave {
   isEpisode() { return this.topic().type === TopicType.episode; }
   isGeneral() { return this.topic().type === TopicType.general; }
   isCharacter() { return this.topic().type === TopicType.character; }
+
+  /** The entity behind this topic when the viewer may manage access to it, outside edit mode. */
+  readonly manageableEntity = computed(() => {
+    const access = this.topic().entity_access;
+    return access?.can_manage_access && !this.editingTopic() ? access : null;
+  });
   isWantedCharacter() { return this.topic().type === TopicType.wanted_character; }
   isLore() { return this.topic().type === TopicType.lore; }
 

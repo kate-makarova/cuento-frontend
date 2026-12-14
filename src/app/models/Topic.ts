@@ -31,6 +31,14 @@ export interface Topic {
   not_viewed?: boolean;
   permissions?: SubforumPermissions | null;
   is_subscribed?: boolean;
+  entity_access?: TopicEntityAccess | null;
+}
+
+/** The character, wanted character or scene behind a topic, for its access panel. */
+export interface TopicEntityAccess {
+  entity_type: string;
+  entity_id: number;
+  can_manage_access: boolean;
 }
 
 export enum TopicType {

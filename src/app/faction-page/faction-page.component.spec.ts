@@ -16,10 +16,11 @@ describe('FactionPageComponent', () => {
   beforeEach(async () => {
     factionResponse = {
       faction: {
-        id: 8, name: 'House', level: 1, icon: null, description_html: '<b>Proud</b>',
+        id: 8, name: 'House', level: 1, icon: null, description_html: '<b>Proud</b>', description: '[b]Proud[/b]',
         parent_id: 7, parent_name: 'Realm', faction_status: 0,
       },
       can_create_chronology: false,
+      access: { can_edit: false, can_delete: false, can_manage_access: false },
     };
     listPages = [];
     listRequests = [];
@@ -88,6 +89,27 @@ describe('FactionPageComponent', () => {
 
     expect(listRequests[1].get('page')).toBe('2');
     expect(Array.from(el().querySelectorAll('.chronology-list-items li')).map(li => li.textContent!.trim())).toEqual(['A', 'B']);
+  });
+
+  it('hides edit and access from those without rights', async () => {
+    await harness.navigateByUrl('/faction/8');
+    expect(el().querySelector('.faction-page-edit')).toBeNull();
+    expect(el().querySelector('app-entity-access')).toBeNull();
+  });
+
+  it('lets an editor open the edit form', async () => {
+    factionResponse!.access = { can_edit: true, can_delete: false, can_manage_access: false };
+    await harness.navigateByUrl('/faction/8');
+    (el().querySelector('.faction-page-edit') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(el().querySelector('app-faction-edit-modal')).not.toBeNull();
+    expect(el().querySelector('app-entity-access')).toBeNull();
+  });
+
+  it('shows the access panel to those who manage access', async () => {
+    factionResponse!.access = { can_edit: false, can_delete: false, can_manage_access: true };
+    await harness.navigateByUrl('/faction/8');
+    expect(el().querySelector('app-entity-access')).not.toBeNull();
   });
 
   it('says when the faction does not exist', async () => {

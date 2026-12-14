@@ -15,6 +15,7 @@ import { CharacterProfile, CharacterProfilePreviewRequest } from '../models/Char
 import { CharacterProfileComponent } from '../components/character-profile/character-profile.component';
 import { SafeHtmlPipe } from '../pipes/safe-html.pipe';
 import { PROFILE_FORBIDDEN_BB_TAGS } from '../utils/profile-bbcode';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
 import { UnsavedChangesModalComponent } from '../components/unsaved-changes-modal/unsaved-changes-modal.component';
 import { ConfirmsLeave, LeaveConfirmation } from '../guards/unsaved-changes.guard';
 
@@ -24,7 +25,7 @@ export const PREVIEW_DELAY_MS = 3000;
 @Component({
   selector: 'app-character-profile-edit',
   host: { class: 'pun-page' },
-  imports: [FieldInputComponent, CroppedImageFieldComponent, FormsModule, BbToolbarComponent, CharacterProfileComponent, SafeHtmlPipe, UnsavedChangesModalComponent],
+  imports: [FieldInputComponent, CroppedImageFieldComponent, FormsModule, BbToolbarComponent, CharacterProfileComponent, SafeHtmlPipe, UnsavedChangesModalComponent, EntityAccessComponent],
   templateUrl: './character-profile-edit.component.html',
   styleUrl: './character-profile-edit.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -67,6 +68,13 @@ export class CharacterProfileEditComponent implements OnInit, ConfirmsLeave {
 
   // Local signal to hold the data, whether it comes from character profile or mask
   currentProfileData = signal<CharacterProfile | null>(null);
+
+  /** The loaded profile or mask when the viewer may manage access to it. */
+  readonly accessEntity = computed(() => {
+    const profile = this.currentProfileData();
+    if (!profile?.can_manage_access) return null;
+    return { type: profile.is_mask ? 'mask' : 'character_profile', id: profile.id };
+  });
 
   characterId: number = 0;
   characterName = signal<string>('');

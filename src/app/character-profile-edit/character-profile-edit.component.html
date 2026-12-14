@@ -130,6 +130,9 @@
       <p class="save-error" role="alert">{{ message }}</p>
     }
   </form>
+  @if (accessEntity(); as entity) {
+    <app-entity-access [entityType]="entity.type" [entityId]="entity.id" />
+  }
 </div>
 
 @if (leave.modalOpen()) {

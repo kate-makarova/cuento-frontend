@@ -16,6 +16,9 @@
     @if (isPending()) {
       <p class="faction-pending-note" i18n="@@factionPage.pending">This faction is pending approval.</p>
     }
+    @if (access()?.can_edit) {
+      <button type="button" class="button faction-page-edit" (click)="editing.set(true)" i18n="@@factionPage.edit">Edit faction</button>
+    }
   </div>
 
   @if (f.description_html) {
@@ -24,4 +27,12 @@
 
   <h2 i18n="@@factionPage.chronologies">Chronologies</h2>
   <app-chronology-list-block [factionId]="f.id" />
+
+  @if (access()?.can_manage_access) {
+    <app-entity-access entityType="faction" [entityId]="f.id" />
+  }
+
+  @if (editing()) {
+    <app-faction-edit-modal [faction]="f" (saved)="onSaved()" (closed)="editing.set(false)" />
+  }
 }

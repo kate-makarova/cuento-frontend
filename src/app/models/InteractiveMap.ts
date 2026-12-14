@@ -1,3 +1,5 @@
+import { EntityAccessFlags } from './Permission';
+
 export interface MapMarkType {
   color: string;
   shape: string;
@@ -29,11 +31,10 @@ export interface MapConfig {
   marks?: MapMark[];
 }
 
-export interface InteractiveMap {
+export interface InteractiveMap extends EntityAccessFlags {
   id: number;
   title: string;
   config: MapConfig;
   is_public: boolean;
   creator_id: number;
-  can_edit: boolean;
 }

@@ -90,6 +90,8 @@ export interface CharacterProfile {
   signature_html?: string | null;
   signature_error?: BBCodeError;
   factions?: Faction[];
+  can_edit?: boolean;
+  can_manage_access?: boolean;
 }
 
 export interface CreateCharacterRequest {

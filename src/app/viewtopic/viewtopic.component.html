@@ -182,6 +182,9 @@
       </div>
     </div>
   }
+  @if (manageableEntity(); as entity) {
+    <app-entity-access [entityType]="entity.entity_type" [entityId]="entity.entity_id" />
+  }
 
   <div [class.content-blurred]="shouldBlur">
   @for(post of currentPagePosts(); track (post.id || $index); let i = $index; let isEven = $even) {

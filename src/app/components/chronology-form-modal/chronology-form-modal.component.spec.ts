@@ -90,7 +90,7 @@ describe('ChronologyFormModalComponent', () => {
     await create({
       chronology: {
         id: 5, title: 'Ages', faction_id: null, faction_name: null, free_format_date_id: 1,
-        episode_date_field: 'when', episode_description_field: null, created_by: 2, can_edit: true,
+        episode_date_field: 'when', episode_description_field: null, created_by: 2, can_edit: true, can_delete: true, can_manage_access: false,
       },
     });
     (el().querySelector('button[type="submit"]') as HTMLButtonElement).click();

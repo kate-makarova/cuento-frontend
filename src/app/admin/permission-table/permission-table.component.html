@@ -1,0 +1,49 @@
+<div class="table-wrapper">
+  <table class="permission-table">
+    <thead>
+      <tr>
+        <th [attr.rowspan]="subColumns().length ? 2 : null">{{ firstHeading() }}</th>
+        @for (role of roles(); track role.id) {
+          <th [attr.colspan]="subColumnsPerRole()">{{ role.name }}</th>
+        }
+      </tr>
+      @if (subColumns().length) {
+        <tr>
+          @for (column of subColumns(); track $index) {
+            <th class="permission-subcolumn">{{ column.label }}</th>
+          }
+        </tr>
+      }
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.key) {
+        <tr>
+          <td>{{ row.label }}</td>
+          @for (cell of row.cells; track $index) {
+            <td [class.permission-cell--auto]="cell?.auto">
+              @if (cell) {
+                <input type="checkbox" [checked]="cell.checked" [attr.aria-label]="row.label" (change)="toggle.emit(cell.key)" />
+                @if (cell.missingLabels) {
+                  <span class="permission-warning" tabindex="0" [attr.aria-label]="missingTitle">⚠
+                    <span class="permission-warning-popover" role="tooltip">
+                      <span class="permission-warning-title">{{ missingTitle }}</span>
+                      <ul>
+                        @for (label of cell.missingLabels; track label) {
+                          <li>{{ label }}</li>
+                        }
+                      </ul>
+                      <button type="button" class="button permission-fix" (click)="fix.emit(cell.key)" i18n="@@permissions.fix">Fix</button>
+                    </span>
+                  </span>
+                }
+                @if (cell.auto) {
+                  <span class="permission-auto-mark" [title]="autoTitle" [attr.aria-label]="autoTitle">•</span>
+                }
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

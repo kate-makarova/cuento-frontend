@@ -7,6 +7,7 @@ import { ChronologyEventFormModalComponent } from '../components/chronology-even
 import { ChronologyFormModalComponent } from '../components/chronology-form-modal/chronology-form-modal.component';
 import { ChronologyEventItemComponent } from '../components/chronology-event-item/chronology-event-item.component';
 import { Chronology, ChronologyEvent, ChronologyOrder } from '../models/Chronology';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
 
 /** What the event modal is open for: a new event (event null) or an existing one, and the group it goes in. */
 interface EventFormTarget {
@@ -19,7 +20,7 @@ interface EventFormTarget {
   selector: 'app-chronology-timeline',
   standalone: true,
   host: { class: 'pun-page' },
-  imports: [RouterLink, ChronologyEventItemComponent, ChronologyEventFormModalComponent, ChronologyFormModalComponent],
+  imports: [RouterLink, ChronologyEventItemComponent, ChronologyEventFormModalComponent, ChronologyFormModalComponent, EntityAccessComponent],
   templateUrl: './chronology-timeline.component.html',
   styleUrl: './chronology-timeline.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +51,8 @@ export class ChronologyTimelineComponent implements OnInit {
 
   canEdit = computed(() => this.chronology()?.can_edit ?? false);
   showEditActions = computed(() => this.canEdit() && this.editMode());
+  canDelete = computed(() => this.showEditActions() && (this.chronology()?.can_delete ?? false));
+  canManageAccess = computed(() => this.chronology()?.can_manage_access ?? false);
   isEmpty = computed(() => !this.loading() && this.events().length === 0);
 
   ngOnInit() {

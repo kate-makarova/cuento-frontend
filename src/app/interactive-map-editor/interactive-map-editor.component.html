@@ -474,6 +474,11 @@
         Edit raw config
       </button>
     </div>
+    @if (accessMapId(); as id) {
+      <div class="setup-section map-editor-access">
+        <app-entity-access entityType="map" [entityId]="id" />
+      </div>
+    }
   </div>
 
   <!-- Raw config modal -->

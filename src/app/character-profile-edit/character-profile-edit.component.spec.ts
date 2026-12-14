@@ -6,6 +6,15 @@ import { of, throwError } from 'rxjs';
 import { CharacterProfileEditComponent, PREVIEW_DELAY_MS } from './character-profile-edit.component';
 import { ApiService } from '../services/api.service';
 import { CharacterProfile } from '../models/Character';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
+
+@Component({ selector: 'app-entity-access', changeDetection: ChangeDetectionStrategy.Eager, template: '' })
+class MockEntityAccessComponent {
+  @Input() entityType = '';
+  @Input() entityId = 0;
+}
 
 describe('CharacterProfileEditComponent', () => {
   let component: CharacterProfileEditComponent;
@@ -245,5 +254,57 @@ describe('CharacterProfileEditComponent – avatar upload route', () => {
     const component = await create(false);
     component.characterProfileAvatarUploadFn!(new File(['x'], 'a.png')).subscribe();
     expect(api.post.calls.mostRecent().args[0]).toBe('character-profile/9/avatar');
+  });
+});
+
+describe('CharacterProfileEditComponent – access panel', () => {
+  let fixture: ComponentFixture<CharacterProfileEditComponent>;
+  let component: CharacterProfileEditComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CharacterProfileEditComponent, HttpClientTestingModule, RouterTestingModule]
+    })
+    .overrideComponent(CharacterProfileEditComponent, {
+      remove: { imports: [EntityAccessComponent] },
+      add: { imports: [MockEntityAccessComponent] },
+    })
+    .compileComponents();
+
+    fixture = TestBed.createComponent(CharacterProfileEditComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const accessPanel = () => fixture.debugElement.query(By.directive(MockEntityAccessComponent));
+  const show = (profile: Partial<CharacterProfile>) => {
+    component.currentProfileData.set({
+      id: 3, character_id: 7, character_name: 'Erzulie', avatar: '', is_mask: false, mask_name: null,
+      custom_fields: { custom_fields: {}, field_config: [] }, ...profile,
+    } as CharacterProfile);
+    fixture.detectChanges();
+  };
+
+  it('shows the panel for a character profile the viewer may manage access to', () => {
+    show({ can_manage_access: true });
+    const panel = accessPanel().componentInstance as MockEntityAccessComponent;
+    expect(panel.entityType).toBe('character_profile');
+    expect(panel.entityId).toBe(3);
+  });
+
+  it('shows the panel for a mask under the mask type', () => {
+    show({ id: 9, character_id: null, is_mask: true, can_manage_access: true });
+    const panel = accessPanel().componentInstance as MockEntityAccessComponent;
+    expect(panel.entityType).toBe('mask');
+    expect(panel.entityId).toBe(9);
+  });
+
+  it('hides the panel when the viewer may not manage access', () => {
+    show({ can_manage_access: false });
+    expect(accessPanel()).toBeNull();
+  });
+
+  it('hides the panel before anything is loaded', () => {
+    expect(accessPanel()).toBeNull();
   });
 });

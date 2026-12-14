@@ -424,6 +424,7 @@ export const routes: Routes = [
       },
       {
         path: 'permissions',
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./admin/permission-matrix/permission-matrix.component').then(m => m.PermissionMatrixComponent),
         title: 'Admin - Permissions'
       },

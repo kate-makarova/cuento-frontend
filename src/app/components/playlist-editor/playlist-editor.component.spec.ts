@@ -15,7 +15,7 @@ describe('PlaylistEditorComponent', () => {
 
   beforeEach(async () => {
     playlist = {
-      id: 4, name: 'Mix', created_by: 2, owner_name: 'member', can_edit: true,
+      id: 4, name: 'Mix', created_by: 2, owner_name: 'member', can_edit: true, can_delete: true, can_manage_access: false,
       entries: [
         { id: 10, title: 'First', url: 'https://x.com/1.mp3', source_site: null, position: 1, player_html: '' },
         { id: 11, title: null, url: 'https://soundcloud.com/artist/second', source_site: 'soundcloud', position: 2, player_html: '' },
@@ -61,6 +61,20 @@ describe('PlaylistEditorComponent', () => {
   it('lists tracks by title or file name', () => {
     const labels = Array.from(el().querySelectorAll('.track-label')).map(s => s.textContent?.trim());
     expect(labels).toEqual(['First', 'second']);
+  });
+
+  it('offers "Delete playlist" to those who may delete it', () => {
+    expect(el().querySelector('.playlist-delete')).not.toBeNull();
+  });
+
+  it('hides "Delete playlist" from those who may only edit it', async () => {
+    playlist.can_delete = false;
+    fixture = TestBed.createComponent(PlaylistEditorComponent);
+    fixture.componentRef.setInput('playlistId', 4);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el().querySelector('.playlist-delete')).toBeNull();
   });
 
   it('disables moving the first track up and the last one down', () => {
