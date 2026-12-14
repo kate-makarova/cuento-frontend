@@ -20,6 +20,8 @@ export interface Board {
   blur_content_starting_from_rate?: string | null;
   show_content_warnings?: string;
   use_image_uploading?: string;
+  allow_custom_user_smiles?: string;
+  resize_custom_user_smiles?: string;
   use_image_proxy?: string;
   user_avatar_width?: number;
   user_avatar_height?: number;

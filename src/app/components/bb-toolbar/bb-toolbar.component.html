@@ -191,7 +191,7 @@
           </div>
         </div>
       }
-      @if (canUploadSmiles()) {
+      @if (showUploadedSmiles()) {
         <div class="smile-category uploaded-smiles">
           <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
           <div class="smile-list">
@@ -204,8 +204,10 @@
             @if (smileUploading()) {
               <span class="uploaded-smile-loading" title="Uploading smile…" i18n-title="@@postform.smileUploading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
             }
-            <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
-            <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
+            @if (canUploadSmiles()) {
+              <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
+              <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
+            }
           </div>
           @if (smileError()) {
             <div class="uploaded-smile-error">{{ smileError() }}</div>
