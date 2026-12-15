@@ -4,15 +4,13 @@
   <div class="template-header">
     <div class="header-title">
       <h2>
-        {{ name() }}
+        {{ title() }}
         @if (readonly()) {
           <span class="badge-readonly" i18n="@@admin.componentTemplate.readonlyBadge">default</span>
-        }
-        @if (isCreate()) {
-          <span class="badge-create" i18n="@@admin.componentTemplate.createBadge">new version</span>
-        }
-        @if (isEdit()) {
-          <span class="badge-edit" i18n="@@admin.componentTemplate.editBadge">edit version</span>
+        } @else if (isNew()) {
+          <span class="badge-create" i18n="@@admin.componentTemplate.createBadge">new template</span>
+        } @else if (versionLabel()) {
+          <span class="badge-version">{{ versionLabel() }}</span>
         }
       </h2>
       @if (filePath()) {
@@ -42,17 +40,36 @@
     }
   </div>
 
-  @if (isCreate() || isEdit()) {
+  @if (isNew()) {
     <div class="version-name-row">
-      <label class="version-name-label" for="version-name" i18n="@@admin.componentTemplate.versionName">Version name</label>
+      <label class="version-name-label" for="template-name" i18n="@@admin.componentTemplate.templateName">Template name</label>
       <input
-        id="version-name"
+        id="template-name"
         class="version-name-input"
         type="text"
-        [value]="versionName()"
-        (input)="versionName.set($any($event.target).value)"
-        i18n-placeholder="@@admin.componentTemplate.versionNamePlaceholder"
+        maxlength="255"
+        [value]="designName()"
+        (input)="designName.set($any($event.target).value)"
+        i18n-placeholder="@@admin.componentTemplate.templateNamePlaceholder"
         placeholder="e.g. Christmas theme"
+      />
+      @if (nameMissing()) {
+        <span class="field-error" i18n="@@admin.componentTemplate.templateNameRequired">Enter a template name.</span>
+      }
+    </div>
+  }
+  @if (!readonly()) {
+    <div class="version-name-row">
+      <label class="version-name-label" for="version-note" i18n="@@admin.componentTemplate.versionNote">Version note</label>
+      <input
+        id="version-note"
+        class="version-name-input"
+        type="text"
+        maxlength="255"
+        [value]="note()"
+        (input)="note.set($any($event.target).value)"
+        i18n-placeholder="@@admin.componentTemplate.versionNotePlaceholder"
+        placeholder="e.g. fixed the mobile menu"
       />
     </div>
   }
@@ -63,8 +80,8 @@
       <pre>{{ error }}</pre>
     </div>
   }
-  @if (savedAsNewVersion()) {
-    <p class="template-notice" i18n="@@admin.componentTemplate.savedAsNewVersion">Saved as a new version. The live template stays unchanged until you publish this version.</p>
+  @if (addedVersion(); as number) {
+    <p class="template-notice" i18n="@@admin.componentTemplate.savedVersion">Saved as v{{ number }}. The live template stays unchanged until you publish this version.</p>
   }
 
   <div class="editor-wrap" [class.editor-wrap--readonly]="readonly()">
@@ -75,3 +92,7 @@
     />
   </div>
 </div>
+
+@if (leave.modalOpen()) {
+  <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
+}

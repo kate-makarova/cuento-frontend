@@ -57,7 +57,7 @@
   vertical-align: middle;
 }
 
-.badge-edit {
+.badge-version {
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -162,4 +162,9 @@
   font-size: 0.9rem;
   margin: 0 0 1rem;
   flex-shrink: 0;
+}
+
+.field-error {
+  color: #dc3545;
+  font-size: 0.85rem;
 }

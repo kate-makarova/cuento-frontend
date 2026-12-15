@@ -1,0 +1,92 @@
+<app-breadcrumbs [items]="breadcrumbs()" />
+
+<div class="versions-container">
+  <div class="versions-header">
+    <div class="versions-title">
+      <h2>{{ componentName() }}</h2>
+    </div>
+
+    <div class="versions-actions">
+      @if (hasPublished()) {
+        <button class="button button--unpublish" (click)="confirmUnpublish()" i18n="@@admin.componentVersions.unpublish">
+          Unpublish
+        </button>
+      }
+      <a
+        class="button button--create"
+        [routerLink]="['/admin/frontend-templates/component-create']"
+        [queryParams]="{ name: componentName() }"
+        i18n="@@admin.componentDesigns.createTemplate"
+      >New template</a>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="status-message" i18n="@@common.loading">Loading...</p>
+  } @else if (error()) {
+    <p class="status-message status-message--error" i18n="@@admin.componentDesigns.loadError">Failed to load templates.</p>
+  } @else if (designs().length === 0) {
+    <p class="status-message" i18n="@@admin.componentDesigns.empty">No custom templates for this component yet.</p>
+  } @else {
+    <table class="versions-table">
+      <thead>
+        <tr>
+          <th i18n="@@admin.componentDesigns.col.name">Template</th>
+          <th i18n="@@admin.componentDesigns.col.versions">Versions</th>
+          <th i18n="@@admin.componentDesigns.col.lastSaved">Last saved</th>
+          <th i18n="@@admin.componentVersions.col.status">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (design of designs(); track design.id) {
+          <tr [class.row--active]="design.published_version">
+            <td class="cell-name">
+              <a class="action-link" [routerLink]="['/admin/frontend-templates/design']" [queryParams]="{ id: design.id }">{{ design.name }}</a>
+            </td>
+            <td>{{ design.version_count }}</td>
+            <td>{{ design.last_saved }}</td>
+            <td class="cell-status">
+              @if (design.published_version) {
+                <span class="badge badge--active" i18n="@@admin.componentDesigns.publishedVersion">Published: v{{ design.published_version }}</span>
+              } @else {
+                <span class="badge badge--inactive" i18n="@@admin.componentTemplate.unpublished">Not published</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (hasMore()) {
+      <button class="button load-more" (click)="loadMore()" [disabled]="loadingMore()" i18n="@@common.loadMore">Load more</button>
+    }
+  }
+</div>
+
+@if (showUnpublishModal()) {
+  <div class="modal-overlay" (click)="cancelUnpublish()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <h2 i18n="@@admin.componentVersions.unpublishTitle">Unpublish {{ componentName() }}?</h2>
+      <p i18n="@@admin.componentVersions.unpublishWarning">This will deactivate the custom template. Visitors get the default on their next page load.</p>
+      <div class="modal-actions">
+        <button
+          class="button button--confirm button--confirm-danger"
+          (click)="unpublish()"
+          [disabled]="unpublishState() === 'loading' || unpublishState() === 'success'"
+        >
+          @switch (unpublishState()) {
+            @case ('loading') { <span i18n="@@common.loading">Loading...</span> }
+            @case ('success') { <span i18n="@@admin.componentVersions.unpublishSuccess">Unpublished!</span> }
+            @case ('error') { <span i18n="@@admin.componentVersions.unpublishError">Failed</span> }
+            @default { <span i18n="@@admin.componentVersions.unpublish">Unpublish</span> }
+          }
+        </button>
+        <button
+          class="button"
+          (click)="cancelUnpublish()"
+          [disabled]="unpublishState() === 'loading'"
+          i18n="@@common.cancel"
+        >Cancel</button>
+      </div>
+    </div>
+  </div>
+}

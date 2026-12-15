@@ -1,0 +1,114 @@
+<app-breadcrumbs [items]="breadcrumbs()" />
+
+<div class="versions-container">
+  @if (loading()) {
+    <p class="status-message" i18n="@@common.loading">Loading...</p>
+  } @else if (error()) {
+    <p class="status-message status-message--error" i18n="@@admin.componentVersions.loadError">Failed to load versions.</p>
+  } @else {
+    <div class="versions-header">
+      <div class="versions-title">
+        <h2>{{ savedName() }}</h2>
+        <code class="file-path">{{ componentName() }}</code>
+      </div>
+    </div>
+
+    <div class="rename-row">
+      <label class="rename-label" for="template-name" i18n="@@admin.componentTemplate.templateName">Template name</label>
+      <input
+        id="template-name"
+        class="rename-input"
+        type="text"
+        maxlength="255"
+        [value]="nameInput()"
+        (input)="nameInput.set($any($event.target).value)"
+      />
+      <app-save-button [state]="renameState()" [disabled]="!canRename()" (clicked)="rename()">
+        <span i18n="@@admin.componentVersions.rename">Rename</span>
+      </app-save-button>
+    </div>
+
+    @if (versions().length === 0) {
+      <p class="status-message" i18n="@@admin.componentVersions.empty">This template has no versions.</p>
+    } @else {
+      <table class="versions-table">
+        <thead>
+          <tr>
+            <th i18n="@@admin.componentVersions.col.version">Version</th>
+            <th i18n="@@admin.componentVersions.col.savedAt">Saved</th>
+            <th i18n="@@admin.componentVersions.col.note">Note</th>
+            <th i18n="@@admin.componentVersions.col.status">Status</th>
+            <th i18n="@@admin.componentVersions.col.actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (version of versions(); track version.id) {
+            <tr [class.row--active]="version.is_active">
+              <td class="cell-name" i18n="@@admin.componentTemplate.versionBadge">v{{ version.version_number }}</td>
+              <td>{{ version.saved_at }}</td>
+              <td>{{ version.note }}</td>
+              <td class="cell-status">
+                @if (version.is_active) {
+                  <span class="badge badge--active" i18n="@@admin.componentTemplate.published">Published</span>
+                } @else {
+                  <span class="badge badge--inactive" i18n="@@admin.componentTemplate.unpublished">Not published</span>
+                }
+              </td>
+              <td class="cell-actions">
+                <a
+                  class="action-link"
+                  [routerLink]="['/admin/frontend-templates/component-edit']"
+                  [queryParams]="{ id: version.id }"
+                  i18n="@@common.edit"
+                >Edit</a>
+                @if (!version.is_active) {
+                  <button
+                    class="button button--publish"
+                    (click)="confirmPublish(version)"
+                    i18n="@@admin.componentVersions.publish"
+                  >Publish</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (hasMore()) {
+        <button class="button load-more" (click)="loadMore()" [disabled]="loadingMore()" i18n="@@common.loadMore">Load more</button>
+      }
+    }
+  }
+</div>
+
+@if (publishingVersion(); as version) {
+  <div class="modal-overlay" (click)="cancelPublish()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <h2 i18n="@@admin.componentVersions.publishVersionTitle">Publish v{{ version.version_number }} of «{{ savedName() }}»?</h2>
+      <p i18n="@@admin.componentVersions.publishWarning">This will make this version live. Visitors get it on their next page load.</p>
+      <div class="modal-actions">
+        <button
+          class="button button--confirm"
+          (click)="publish()"
+          [disabled]="publishState() === 'loading' || publishState() === 'success'"
+        >
+          @switch (publishState()) {
+            @case ('loading') { <span i18n="@@common.loading">Loading...</span> }
+            @case ('success') { <span i18n="@@admin.componentVersions.publishSuccess">Published!</span> }
+            @case ('error') { <span i18n="@@admin.componentVersions.publishError">Failed</span> }
+            @default { <span i18n="@@admin.componentVersions.publish">Publish</span> }
+          }
+        </button>
+        <button
+          class="button"
+          (click)="cancelPublish()"
+          [disabled]="publishState() === 'loading'"
+          i18n="@@common.cancel"
+        >Cancel</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (leave.modalOpen()) {
+  <app-unsaved-changes-modal (discard)="leave.discard()" (keepEditing)="leave.keepEditing()" />
+}

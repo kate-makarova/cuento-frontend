@@ -519,17 +519,25 @@ export const routes: Routes = [
         path: 'frontend-templates/component-create',
         loadComponent: () => import('./admin/admin-component-template/admin-component-template.component').then(m => m.AdminComponentTemplateComponent),
         data: { create: true },
-        title: 'Admin - New Component Template Version'
+        canDeactivate: [unsavedChangesGuard],
+        title: 'Admin - New Component Template'
       },
       {
         path: 'frontend-templates/component-edit',
         loadComponent: () => import('./admin/admin-component-template/admin-component-template.component').then(m => m.AdminComponentTemplateComponent),
         data: { edit: true },
+        canDeactivate: [unsavedChangesGuard],
         title: 'Admin - Edit Component Template Version'
       },
       {
-        path: 'frontend-templates/versions',
-        loadComponent: () => import('./admin/admin-component-template-versions/admin-component-template-versions.component').then(m => m.AdminComponentTemplateVersionsComponent),
+        path: 'frontend-templates/designs',
+        loadComponent: () => import('./admin/admin-component-template-designs/admin-component-template-designs.component').then(m => m.AdminComponentTemplateDesignsComponent),
+        title: 'Admin - Component Templates'
+      },
+      {
+        path: 'frontend-templates/design',
+        loadComponent: () => import('./admin/admin-component-template-design-versions/admin-component-template-design-versions.component').then(m => m.AdminComponentTemplateDesignVersionsComponent),
+        canDeactivate: [unsavedChangesGuard],
         title: 'Admin - Component Template Versions'
       },
       {

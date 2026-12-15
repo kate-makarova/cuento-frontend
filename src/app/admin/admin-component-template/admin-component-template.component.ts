@@ -6,82 +6,121 @@ import { ComponentTemplateService } from '../../services/component-template.serv
 import { HtmlEditorComponent } from '../../components/html-editor/html-editor.component';
 import { BreadcrumbItem, BreadcrumbsComponent } from '../../components/breadcrumbs/breadcrumbs.component';
 import { SaveButtonComponent, SaveState } from '../save-button/save-button.component';
+import { UnsavedChangesModalComponent } from '../../components/unsaved-changes-modal/unsaved-changes-modal.component';
+import { ConfirmsLeave, LeaveConfirmation } from '../../guards/unsaved-changes.guard';
+import { componentTemplateBreadcrumbs } from '../component-template-breadcrumbs';
 
+interface TemplateVersionDetail {
+  id: number;
+  version_number: number;
+  is_active: boolean;
+  template_text: string;
+  design_id: number;
+  design_name: string;
+  component_name: string;
+}
+
+interface SavedVersion {
+  id: number;
+  version_number: number;
+  created: boolean;
+}
+
+interface CreatedDesign {
+  design_id: number;
+  id: number;
+  version_number: number;
+}
+
+/**
+ * Edits a component template. Routes: component-default (read-only default), component-create
+ * (a new named template; its first save is version 1) and component-edit?id= (a saved version;
+ * every save with changes adds the next version of the same template, the live site never changes).
+ */
 @Component({
   selector: 'app-admin-component-template',
   host: { class: 'pun-page' },
   standalone: true,
-  imports: [HtmlEditorComponent, BreadcrumbsComponent, SaveButtonComponent],
+  imports: [HtmlEditorComponent, BreadcrumbsComponent, SaveButtonComponent, UnsavedChangesModalComponent],
   templateUrl: './admin-component-template.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-component-template.component.css',
 })
-export class AdminComponentTemplateComponent implements OnInit {
+export class AdminComponentTemplateComponent implements OnInit, ConfirmsLeave {
   private apiService = inject(ApiService);
   private route = inject(ActivatedRoute);
   private componentTemplateService = inject(ComponentTemplateService);
 
-  name = signal('');
+  componentName = signal('');
   filePath = signal('');
   content = signal('');
-  versionName = signal('');
+  private savedContent = signal('');
+  designId = signal<number | null>(null);
+  designName = signal('');
+  note = signal('');
   versionId = signal<number | null>(null);
+  versionNumber = signal<number | null>(null);
   isPublished = signal(false);
   readonly = signal(false);
-  isCreate = signal(false);
-  isEdit = signal(false);
   saveState = signal<SaveState>('idle');
   publishState = signal<SaveState>('idle');
   templateError = signal<string | null>(null);
-  savedAsNewVersion = signal(false);
+  nameMissing = signal(false);
+  /** Version number of the version the last save added, for the notice. */
+  addedVersion = signal<number | null>(null);
 
-  // Status and publishing apply to a stored version, never to the read-only default.
+  /** A new template that has not been saved yet: its first save creates it. */
+  isNew = computed(() => !this.readonly() && this.designId() === null);
   showStatus = computed(() => !this.readonly() && this.versionId() !== null);
   canPublish = computed(() => !this.readonly() && !this.isPublished());
+  hasUnsavedChanges = computed(() => !this.readonly() && (
+    this.content() !== this.savedContent()
+    || this.note().trim() !== ''
+    || (this.isNew() && this.designName().trim() !== '')
+  ));
+  readonly leave = new LeaveConfirmation(() => this.hasUnsavedChanges());
 
-  breadcrumbs = computed<BreadcrumbItem[]>(() => [
-    { label: 'Admin', link: '/admin' },
-    { label: 'Custom Templates', link: '/admin/frontend-templates' },
-    {
-      label: $localize`:@@admin.componentTemplate.versionsBreadcrumb:${this.name()}:INTERPOLATION: versions`,
-      link: '/admin/frontend-templates/versions',
-      queryParams: { name: this.name() },
-    },
-    { label: this.versionName() || this.name() },
-  ]);
+  title = computed(() => (this.isNew() || this.readonly() ? this.componentName() : this.designName()));
+  versionLabel = computed(() => {
+    const number = this.versionNumber();
+    return number === null ? '' : $localize`:@@admin.componentTemplate.versionBadge:v${number}:INTERPOLATION:`;
+  });
+
+  breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    if (this.readonly()) {
+      return componentTemplateBreadcrumbs(this.componentName(), undefined, $localize`:@@admin.componentTemplate.readonlyBadge:default`);
+    }
+    const designId = this.designId();
+    if (designId === null) {
+      return componentTemplateBreadcrumbs(this.componentName(), undefined, $localize`:@@admin.componentTemplate.createBadge:new template`);
+    }
+    return componentTemplateBreadcrumbs(this.componentName(), { id: designId, name: this.designName() }, this.versionLabel());
+  });
 
   ngOnInit() {
-    const name = this.route.snapshot.queryParamMap.get('name') ?? '';
-    const filePath = this.route.snapshot.queryParamMap.get('path') ?? '';
-    const id = this.route.snapshot.queryParamMap.get('id');
-    const versionName = this.route.snapshot.queryParamMap.get('versionName') ?? '';
-    const isDefault = !!this.route.snapshot.data['readonly'];
-    const isCreate = !!this.route.snapshot.data['create'];
-    const isEdit = !!this.route.snapshot.data['edit'];
+    const query = this.route.snapshot.queryParamMap;
+    const id = query.get('id');
+    this.readonly.set(!!this.route.snapshot.data['readonly']);
 
-    this.name.set(name);
-    this.filePath.set(filePath);
-    this.versionName.set(versionName);
-    this.readonly.set(isDefault);
-    this.isCreate.set(isCreate);
-    this.isEdit.set(isEdit);
-    if (id) this.versionId.set(Number(id));
-
-    if (isEdit && id) {
-      this.apiService.get<{ template_text: string; name: string; is_active: boolean }>(`admin/frontend-templates/component/version/${id}`).subscribe({
-        next: (data) => {
-          this.content.set(data.template_text);
-          this.isPublished.set(data.is_active);
-          if (!versionName) this.versionName.set(data.name);
-        },
+    if (this.route.snapshot.data['edit'] && id) {
+      this.apiService.get<TemplateVersionDetail>(`admin/frontend-templates/component/version/${id}`).subscribe({
+        next: (data) => this.loadVersion(data),
         error: (err) => console.error('Failed to load component template version', err),
       });
-    } else {
-      this.componentTemplateService.loadDefault(name).subscribe({
-        next: (text) => this.content.set(text),
-        error: (err) => console.error('Failed to load default component template', err),
-      });
+      return;
     }
+
+    const name = query.get('name') ?? '';
+    this.componentName.set(name);
+    this.filePath.set(query.get('path') ?? '');
+    this.componentTemplateService.loadDefault(name).subscribe({
+      next: (text) => this.setLoadedContent(text),
+      error: (err) => console.error('Failed to load default component template', err),
+    });
+  }
+
+  confirmLeave(): Promise<boolean> {
+    return this.leave.confirm();
   }
 
   updateContent(value: string) {
@@ -112,33 +151,79 @@ export class AdminComponentTemplateComponent implements OnInit {
     }
   }
 
-  // Validates and stores the editor's content; returns whether it was stored.
+  private loadVersion(data: TemplateVersionDetail) {
+    this.componentName.set(data.component_name);
+    this.designId.set(data.design_id);
+    this.designName.set(data.design_name);
+    this.versionId.set(data.id);
+    this.versionNumber.set(data.version_number);
+    this.isPublished.set(data.is_active);
+    this.setLoadedContent(data.template_text);
+  }
+
+  private setLoadedContent(text: string) {
+    this.content.set(text);
+    this.savedContent.set(text);
+  }
+
+  // Validates and stores the editor's content; returns whether the editor's content is stored.
   private async store(): Promise<boolean> {
-    const error = await this.componentTemplateService.findError(this.name(), this.content());
+    const error = await this.componentTemplateService.findError(this.componentName(), this.content());
     this.templateError.set(error);
     if (error) return false;
 
-    const body: Record<string, unknown> = {
-      component_name: this.name(),
-      name: this.versionName(),
-      content: this.content(),
-    };
-    if (this.versionId() !== null) {
-      body['id'] = this.versionId();
+    if (this.isNew()) {
+      return this.createDesign();
+    }
+    if (!this.hasUnsavedChanges()) {
+      return true; // the current version already holds this content
     }
     try {
-      const res = await firstValueFrom(this.apiService.post<{ id: number }>('admin/frontend-templates/component/save', body));
-      // Saving over the published version stores a new, unpublished version; keep editing that one.
-      const previousId = this.versionId();
-      const isNewVersion = previousId !== null && res.id !== previousId;
-      this.savedAsNewVersion.set(isNewVersion);
-      if (isNewVersion) this.isPublished.set(false);
-      this.versionId.set(res.id);
+      const res = await firstValueFrom(this.apiService.post<SavedVersion>('admin/frontend-templates/component/save', {
+        design_id: this.designId(),
+        note: this.note(),
+        content: this.content(),
+      }));
+      if (res.created) {
+        this.isPublished.set(false);
+        this.addedVersion.set(res.version_number);
+      }
+      this.markSaved(res.id, res.version_number);
       return true;
     } catch (err) {
       console.error('Failed to save component template', err);
       return false;
     }
+  }
+
+  private async createDesign(): Promise<boolean> {
+    const name = this.designName().trim();
+    this.nameMissing.set(name === '');
+    if (name === '') return false;
+    try {
+      const res = await firstValueFrom(this.apiService.post<CreatedDesign>('admin/frontend-templates/design/create', {
+        component_name: this.componentName(),
+        name,
+        note: this.note(),
+        content: this.content(),
+      }));
+      this.designId.set(res.design_id);
+      this.designName.set(name);
+      this.isPublished.set(false);
+      this.addedVersion.set(res.version_number);
+      this.markSaved(res.id, res.version_number);
+      return true;
+    } catch (err) {
+      console.error('Failed to create component template', err);
+      return false;
+    }
+  }
+
+  private markSaved(versionId: number, versionNumber: number) {
+    this.versionId.set(versionId);
+    this.versionNumber.set(versionNumber);
+    this.savedContent.set(this.content());
+    this.note.set('');
   }
 
   private flash(state: typeof this.saveState, result: 'success' | 'error') {
