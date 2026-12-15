@@ -1,0 +1,36 @@
+<section class="dashboard-arcs">
+  <div class="dashboard-arcs-header">
+    <h4 i18n="@@userDashboard.arcs">Plot arcs</h4>
+    @if (hasSeveral()) {
+      <div class="dashboard-arcs-nav">
+        <button type="button" class="dashboard-arcs-button" (click)="scroll(-1)"
+                aria-label="Previous arcs" i18n-aria-label="@@userDashboard.sliderPrev">‹</button>
+        <button type="button" class="dashboard-arcs-button" (click)="scroll(1)"
+                aria-label="Next arcs" i18n-aria-label="@@userDashboard.sliderNext">›</button>
+      </div>
+    }
+  </div>
+
+  <div class="dashboard-arcs-track" #track>
+    @for (arc of cards(); track arc.id) {
+      <a class="dashboard-arc-card" [routerLink]="['/arc', arc.id]">
+        @if (arc.image_url) {
+          <img class="dashboard-arc-image" [src]="arc.image_url" alt="" />
+        }
+        <div class="dashboard-arc-body">
+          <div class="dashboard-arc-title">{{ arc.title }}</div>
+          @if (arc.description) {
+            <p class="dashboard-arc-description">{{ arc.description }}</p>
+          }
+          <div class="dashboard-arc-stats">
+            <span><ng-container i18n="@@userDashboard.arcScenes">Scenes</ng-container>: {{ arc.total_scenes }}</span>&ngsp;
+            <span><ng-container i18n="@@userDashboard.arcOpenScenes">Open</ng-container>: {{ arc.open_scenes }}</span>
+          </div>
+          @if (arc.hasGameMasters) {
+            <div class="dashboard-arc-gms"><ng-container i18n="@@userDashboard.arcGameMasters">GMs</ng-container>: {{ arc.gameMasterNames }}</div>
+          }
+        </div>
+      </a>
+    }
+  </div>
+</section>

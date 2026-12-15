@@ -1,0 +1,35 @@
+<div class="user-avatar">
+  <img [src]="profile().avatar" alt="Avatar">
+</div>
+<div class="user-details">
+  <p>
+    <strong><ng-container i18n="@@userprofile.username">Username</ng-container>:</strong> {{ profile().username }}
+    @if (isArchived()) {
+      <span class="status-badge status-inactive" i18n="@@userprofile.archivedBadge">Archived</span>
+    }
+  </p>
+  <p><strong><ng-container i18n="@@userprofile.registrationDate">Registration Date</ng-container>:</strong> {{ profile().registration_date_localized }}</p>
+  <p><strong><ng-container i18n="@@userprofile.totalPosts">Game posts</ng-container>:</strong> {{ profile().total_posts }}</p>
+  <p><strong><ng-container i18n="@@userprofile.totalGeneralPosts">General posts</ng-container>:</strong> {{ profile().total_general_posts }}</p>
+  @if (showBalance()) {
+    <p>
+      <strong>{{ currencyName() }}:</strong> {{ profile().currency_amount }}
+      <a [routerLink]="['/profile', profile().user_id, 'transactions']" i18n="@@userprofile.transactions">(transactions)</a>
+    </p>
+  }
+</div>
+<div class="profile-actions">
+  <a [routerLink]="['/profile', profile().user_id, 'posts']" i18n="@@userprofile.postsLink">Posts</a>
+  @if (isOwn()) {
+    <a [routerLink]="['/character-profile-update', 0]" [queryParams]="{is_mask: true}" i18n="@@userprofile.addMask">Add a mask</a>
+  }
+  @if (canEditUserData()) {
+    <button type="button" class="button" (click)="editUser.emit()" i18n="@@userprofile.editUser">Edit user</button>
+  }
+  @if (isOwn()) {
+    <a routerLink="/settings" i18n="@@nav.settings">Settings</a>
+    <a routerLink="/subscriptions" i18n="@@nav.subscriptions">Subscriptions</a>
+    <a routerLink="/my-playlists" i18n="@@userprofile.myPlaylists">My playlists</a>
+    <a routerLink="/migration-list" i18n="@@userprofile.migrations">Migrations</a>
+  }
+</div>

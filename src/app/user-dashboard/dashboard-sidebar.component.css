@@ -1,0 +1,275 @@
+/* Not encapsulated: the forum's navlinks and ulinks render inside the sidebar from their own components.
+   Every rule is scoped under .dashboard-sidebar. */
+
+.dashboard-sidebar {
+  position: relative;
+  z-index: 20;
+  flex: 0 0 260px;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 16px 12px 32px;
+  border-right: 1px solid var(--border-color, #ddd);
+  background: var(--bg-color, #f7f5f2);
+  font-size: 0.92rem;
+}
+
+.dashboard-sidebar .dashboard-site-name {
+  display: block;
+  margin: 0 8px 16px;
+  font-size: 1.15rem;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+/* The "User" and "Game" rows sit above the forum categories and open like subforums. */
+
+.dashboard-sidebar .dashboard-navgroups {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color, #ddd);
+}
+
+/* Categories */
+
+.dashboard-sidebar .dashboard-category {
+  margin-bottom: 14px;
+}
+
+.dashboard-sidebar .dashboard-category-name {
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-color, #888);
+}
+
+.dashboard-sidebar .dashboard-nav .container {
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+
+.dashboard-sidebar .dashboard-nav .nav-burger {
+  display: none;
+}
+
+.dashboard-sidebar .dashboard-nav ul,
+.dashboard-sidebar .dashboard-subforums,
+.dashboard-sidebar .dashboard-create-links,
+.dashboard-sidebar .dashboard-topics {
+  display: block;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dashboard-sidebar .dashboard-nav li {
+  display: block;
+  float: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dashboard-sidebar .dashboard-nav a,
+.dashboard-sidebar .dashboard-subforum-toggle,
+.dashboard-sidebar .dashboard-create-links a,
+.dashboard-sidebar .dashboard-topics a {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.dashboard-sidebar .dashboard-nav a:hover,
+.dashboard-sidebar .dashboard-create-links a:hover,
+.dashboard-sidebar .dashboard-topics a:hover,
+.dashboard-sidebar .dashboard-subforum-toggle:hover,
+.dashboard-sidebar .dashboard-subforum--open > .dashboard-subforum-toggle {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Subforums */
+
+.dashboard-sidebar .dashboard-subforum {
+  position: relative;
+}
+
+.dashboard-sidebar .dashboard-subforum-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.dashboard-sidebar .dashboard-subforum-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dashboard-sidebar .dashboard-subforum.unread > .dashboard-subforum-toggle,
+.dashboard-sidebar .dashboard-topics li.unread > a {
+  font-weight: bold;
+}
+
+.dashboard-sidebar .dashboard-chevron {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  opacity: 0.5;
+}
+
+.dashboard-sidebar .dashboard-subforum--open .dashboard-chevron {
+  opacity: 1;
+}
+
+/* Slide-out topic panel, beside the sidebar's right edge (12px padding + 1px border away from the row). */
+
+.dashboard-sidebar .dashboard-flyout {
+  position: absolute;
+  top: -8px;
+  left: calc(100% + 13px);
+  z-index: 30;
+  box-sizing: border-box;
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 10px 8px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 0 6px 6px 0;
+  background: var(--bg-color, #f7f5f2);
+  box-shadow: 4px 4px 14px rgba(0, 0, 0, 0.15);
+  animation: dashboard-flyout-in 0.16s ease-out;
+}
+
+@keyframes dashboard-flyout-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dashboard-sidebar .dashboard-flyout-title {
+  padding: 2px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-color, #ddd);
+  font-weight: bold;
+}
+
+/* Create links lead the panel, set apart from the topics or nav links below. */
+.dashboard-sidebar .dashboard-create-links {
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-color, #ddd);
+}
+
+.dashboard-sidebar .dashboard-create-links a {
+  color: var(--accent-color, #7b3f00);
+}
+
+.dashboard-sidebar .dashboard-create-links a::before {
+  content: "+ ";
+}
+
+.dashboard-sidebar .dashboard-topics a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dashboard-sidebar .dashboard-topic-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Unread markers: a count on subforums, a dot on topics. */
+
+.dashboard-sidebar .dashboard-unread-count {
+  flex: none;
+  min-width: 18px;
+  padding: 1px 6px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--accent-color, #7b3f00);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  line-height: 16px;
+  text-align: center;
+}
+
+.dashboard-sidebar .dashboard-unread-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-color, #7b3f00);
+}
+
+.dashboard-sidebar .dashboard-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.dashboard-sidebar .dashboard-topics-all a {
+  color: var(--muted-color, #888);
+  font-size: 0.85rem;
+}
+
+.dashboard-sidebar .dashboard-empty,
+.dashboard-sidebar .dashboard-error {
+  margin: 4px 8px;
+  font-size: 0.85rem;
+  color: var(--muted-color, #888);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sidebar .dashboard-flyout {
+    animation: none;
+  }
+}
+
+/* Narrow screens: the sidebar sits above the content, so the panel opens in place under its subforum. */
+@media (max-width: 800px) {
+  .dashboard-sidebar {
+    flex-basis: auto;
+    width: 100%;
+    min-height: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color, #ddd);
+  }
+
+  .dashboard-sidebar .dashboard-flyout {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 2px 0 6px 14px;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+}

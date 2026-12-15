@@ -319,6 +319,12 @@ export const routes: Routes = [
     data: { pageId: 'pun-subscriptions' }
   },
   {
+    path: 'user-dashboard',
+    loadComponent: () => import('./user-dashboard/user-dashboard.component').then(m => m.UserDashboardComponent),
+    title: 'Dashboard',
+    data: { pageId: 'pun-user-dashboard', noWrapper: true }
+  },
+  {
     path: 'active-users',
     component: ActiveUsersComponent,
     title: 'Active Users',

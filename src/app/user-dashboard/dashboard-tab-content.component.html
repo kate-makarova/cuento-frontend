@@ -1,0 +1,60 @@
+<div class="dashboard-tab-content">
+  <app-dashboard-episode-group [kind]="tab().kind" [ownerId]="tab().id" group="active" />
+  <app-dashboard-episode-group [kind]="tab().kind" [ownerId]="tab().id" group="finished" [collapsible]="true" />
+  <app-dashboard-episode-group [kind]="tab().kind" [ownerId]="tab().id" group="inactive" [collapsible]="true" />
+
+  @if (isCharacter()) {
+    @if (factionsFailed()) {
+      <p class="dashboard-error error-message" i18n="@@userDashboard.loadError">Could not load this section.</p>
+    }
+    @for (faction of factions(); track faction.id) {
+      <section class="dashboard-faction">
+        <div class="dashboard-faction-header">
+          @if (faction.icon) {
+            <img class="dashboard-faction-logo" [src]="faction.icon" alt="" />
+          }
+          <h3 class="dashboard-faction-title"><a [routerLink]="['/faction', faction.id]">{{ faction.name }}</a></h3>
+        </div>
+
+        @if (faction.hasArcs) {
+          <app-dashboard-arc-slider [arcs]="faction.arcs" />
+        }
+
+        <div class="dashboard-faction-columns">
+          <div>
+            <h4 i18n="@@userDashboard.newScenes">New scenes since your last login</h4>
+            @if (faction.noNewEpisodes) {
+              <p class="dashboard-empty" i18n="@@userDashboard.noNewScenes">No new scenes.</p>
+            }
+            <ul class="dashboard-list">
+              @for (episode of faction.new_episodes; track episode.episode_id) {
+                <li [class.unread]="episode.not_viewed">
+                  <a [routerLink]="['/viewtopic', episode.topic_id]">{{ episode.name }}</a>
+                  <span class="dashboard-meta">{{ episode.date_last_post_localized }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+
+          <div>
+            <h4 i18n="@@userDashboard.factionTopics">Topics</h4>
+            @if (faction.noTopics) {
+              <p class="dashboard-empty" i18n="@@userDashboard.noFactionTopics">No linked topics.</p>
+            }
+            <ul class="dashboard-list">
+              @for (topic of faction.topics; track topic.topic_id) {
+                <li [class.unread]="topic.not_viewed">
+                  <a [routerLink]="['/viewtopic', topic.topic_id]">{{ topic.name }}</a>
+                  @if (topic.isLore) {
+                    <span class="dashboard-badge" i18n="@@factionTopics.typeLore">Lore</span>
+                  }
+                  <span class="dashboard-meta">{{ topic.date_last_post_localized }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </section>
+    }
+  }
+</div>

@@ -17,6 +17,8 @@ export interface Subforum {
 
   show_last_topic?: boolean;
   has_new_messages?: boolean;
+  /** Topics with posts the current user has not read; 0 for guests. */
+  unread_topics?: number;
 
   // Optional fields that might be present or used internally
   can_read_roles?: string[];

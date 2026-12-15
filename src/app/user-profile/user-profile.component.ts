@@ -2,15 +2,14 @@ import { Component, inject, Input, OnInit, computed, signal, ChangeDetectionStra
 import { RouterLink, Router } from '@angular/router';
 import { UserService } from '../services/user.service';
 import { AuthService } from '../services/auth.service';
-import { FeatureService } from '../services/feature.service';
-import { CurrencyService } from '../services/currency.service';
 import { UserEditModalComponent } from '../components/user-edit-modal/user-edit-modal.component';
+import { UserSummaryComponent } from '../components/user-summary/user-summary.component';
 
 @Component({
   selector: 'app-user-profile',
   host: { class: 'pun-page' },
   standalone: true,
-  imports: [ RouterLink, UserEditModalComponent],
+  imports: [ RouterLink, UserEditModalComponent, UserSummaryComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './user-profile.component.html',
 })
@@ -20,8 +19,6 @@ export class UserProfileComponent implements OnInit {
   private userService = inject(UserService);
   private authService = inject(AuthService);
   private router = inject(Router);
-  protected featureService = inject(FeatureService);
-  protected currencyService = inject(CurrencyService);
 
   userProfile = this.userService.userProfile;
   currentUser = this.authService.currentUser;
@@ -31,14 +28,13 @@ export class UserProfileComponent implements OnInit {
 
   canEditCharacterProfiles = computed(() => !!this.userProfile()?.can_edit_character_profiles);
   canEditMasks = computed(() => !!this.userProfile()?.can_edit_masks);
-  canEditUserData = computed(() => !!this.userProfile()?.can_edit_user_data);
   showEditUserModal = signal(false);
   editUserId = computed(() => this.showEditUserModal() ? this.userProfile()?.user_id ?? null : null);
 
   isOwnProfile = computed(() => {
     const profile = this.userProfile();
     const current = this.currentUser();
-    return profile && current && profile.user_id === current.id;
+    return !!profile && !!current && profile.user_id === current.id;
   });
 
   ngOnInit() {

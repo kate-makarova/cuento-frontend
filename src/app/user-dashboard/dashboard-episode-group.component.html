@@ -1,0 +1,33 @@
+<section class="dashboard-group" [class.dashboard-group--collapsed]="!isOpen()">
+  @if (collapsible()) {
+    <button type="button" class="dashboard-group-toggle" [attr.aria-expanded]="isOpen()" (click)="toggle()">
+      <span class="dashboard-chevron" aria-hidden="true"></span>
+      @switch (group()) {
+        @case ('finished') { <span i18n="@@userDashboard.finishedScenes">Finished scenes</span> }
+        @case ('inactive') { <span i18n="@@userDashboard.archivedScenes">Archived scenes</span> }
+      }
+    </button>
+  } @else {
+    <h3 class="dashboard-group-title" i18n="@@userDashboard.activeScenes">Active scenes</h3>
+  }
+
+  @if (isOpen()) {
+    @if (failed()) {
+      <p class="dashboard-error error-message" i18n="@@userDashboard.loadError">Could not load this section.</p>
+    }
+    @if (isEmpty()) {
+      <p class="dashboard-empty" i18n="@@userDashboard.noScenes">No scenes.</p>
+    }
+    <ul class="dashboard-list">
+      @for (episode of episodes(); track episode.episode_id) {
+        <li [class.unread]="episode.not_viewed">
+          <a [routerLink]="['/viewtopic', episode.topic_id]">{{ episode.name }}</a>
+          <span class="dashboard-meta">{{ episode.date_last_post_localized }}@if (episode.last_post_author_username) { · {{ episode.last_post_author_username }}}</span>
+        </li>
+      }
+    </ul>
+    @if (hasMore()) {
+      <button type="button" class="dashboard-more" (click)="loadMore()" i18n="@@userDashboard.showMore">Show more</button>
+    }
+  }
+</section>

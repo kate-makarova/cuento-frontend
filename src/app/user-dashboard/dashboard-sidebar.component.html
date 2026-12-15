@@ -1,0 +1,92 @@
+<nav class="dashboard-sidebar">
+  <a class="dashboard-site-name" routerLink="/">{{ siteName() }}</a>
+
+  <ul class="dashboard-subforums dashboard-navgroups">
+    <li class="dashboard-subforum" [class.dashboard-subforum--open]="userOpen()">
+      <button type="button" class="dashboard-subforum-toggle" [attr.aria-expanded]="userOpen()" (click)="toggleNav('user')">
+        <span class="dashboard-subforum-name" i18n="@@userDashboard.navUser">User</span>
+        <span class="dashboard-chevron" aria-hidden="true"></span>
+      </button>
+      @if (userOpen()) {
+        <div class="dashboard-flyout dashboard-nav" role="region" (click)="onNavPanelClick($event)">
+          <div class="dashboard-flyout-title" i18n="@@userDashboard.navUser">User</div>
+          <div class="dashboard-navlinks" app-navlinks></div>
+        </div>
+      }
+    </li>
+    <li class="dashboard-subforum" [class.dashboard-subforum--open]="gameOpen()">
+      <button type="button" class="dashboard-subforum-toggle" [attr.aria-expanded]="gameOpen()" (click)="toggleNav('game')">
+        <span class="dashboard-subforum-name" i18n="@@userDashboard.navGame">Game</span>
+        <span class="dashboard-chevron" aria-hidden="true"></span>
+      </button>
+      @if (gameOpen()) {
+        <div class="dashboard-flyout dashboard-nav" role="region" (click)="onNavPanelClick($event)">
+          <div class="dashboard-flyout-title" i18n="@@userDashboard.navGame">Game</div>
+          @if (gameCreateLinks().length) {
+            <ul class="dashboard-create-links">
+              @for (link of gameCreateLinks(); track link.route) {
+                <li><a [routerLink]="link.route" [queryParams]="{ fid: link.fid }">{{ link.label }}</a></li>
+              }
+            </ul>
+          }
+          <div class="dashboard-ulinks" app-ulinks></div>
+        </div>
+      }
+    </li>
+  </ul>
+
+  @for (category of categories(); track category.id) {
+    <div class="dashboard-category">
+      <div class="dashboard-category-name">{{ category.name }}</div>
+      <ul class="dashboard-subforums">
+        @for (subforum of category.subforums; track subforum.id) {
+          <li class="dashboard-subforum" [class.unread]="subforum.hasNew" [class.dashboard-subforum--open]="subforum.open">
+            <button type="button" class="dashboard-subforum-toggle" [attr.aria-expanded]="subforum.open" (click)="toggle(subforum.id)">
+              <span class="dashboard-subforum-name">{{ subforum.name }}</span>
+              @if (subforum.unreadCount) {
+                <span class="dashboard-unread-count">{{ subforum.unreadCount }}<span class="dashboard-sr-only">&ngsp;<ng-container i18n="@@userDashboard.unread">unread</ng-container></span></span>
+              }
+              <span class="dashboard-chevron" aria-hidden="true"></span>
+            </button>
+            @if (subforum.open) {
+              <div class="dashboard-flyout" role="region" [attr.aria-label]="subforum.name">
+                <div class="dashboard-flyout-title">{{ subforum.name }}</div>
+                @if (subforum.createLinks.length) {
+                  <ul class="dashboard-create-links">
+                    @for (link of subforum.createLinks; track link.route) {
+                      <li><a [routerLink]="link.route" [queryParams]="{ fid: link.fid }" (click)="close()">{{ link.label }}</a></li>
+                    }
+                  </ul>
+                }
+                @if (subforum.failed) {
+                  <p class="dashboard-error error-message" i18n="@@userDashboard.loadError">Could not load this section.</p>
+                }
+                @if (subforum.noTopics) {
+                  <p class="dashboard-empty" i18n="@@userDashboard.noTopics">No topics.</p>
+                }
+                <ul class="dashboard-topics">
+                  @for (topic of subforum.topics; track topic.id) {
+                    <li [class.unread]="topic.not_viewed">
+                      <a [routerLink]="['/viewtopic', topic.id]" (click)="close()">
+                        <span class="dashboard-topic-name"># {{ topic.name }}</span>
+                        @if (topic.not_viewed) {
+                          <span class="dashboard-unread-dot" aria-hidden="true"></span>
+                          <span class="dashboard-sr-only" i18n="@@userDashboard.unread">unread</span>
+                        }
+                      </a>
+                    </li>
+                  }
+                  @if (subforum.loaded) {
+                    <li class="dashboard-topics-all">
+                      <a [routerLink]="['/viewforum', subforum.id]" (click)="close()" i18n="@@userDashboard.allTopics">All topics</a>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</nav>
