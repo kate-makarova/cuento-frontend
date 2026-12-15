@@ -34,7 +34,7 @@ describe('CharacterProfileComponent – preview profile', () => {
       avatar: 'https://example.com/a.png',
       is_mask: false,
       mask_name: null,
-      factions: [{ id: 1, name: 'Court', icon: null } as any],
+      factions: [{ id: 1, name: 'Court', icon: 'https://example.com/court.png' } as any],
       custom_fields: {
         field_config: [
           { machine_field_name: 'bio', human_field_name: 'Bio', field_type: 'text', content_field_type: 'long_text', order: 1 },

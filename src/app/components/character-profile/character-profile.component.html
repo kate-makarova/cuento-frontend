@@ -38,7 +38,7 @@
     @if (isCharacter && factions.length) {
       <li class="pa-factions">
         @for (faction of factions; track faction.id) {
-          <span class="faction-badge">{{ faction.icon ? faction.icon + ' ' : '' }}{{ faction.name }}</span>
+          <span class="faction-badge">{{ faction.name }}</span>
         }
       </li>
     }
