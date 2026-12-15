@@ -31,6 +31,7 @@ describe('FactionPageComponent', () => {
           listRequests.push(params!);
           return of(listPages.shift() ?? { chronologies: [], has_more: false, can_create: false });
         }
+        if (endpoint === 'faction/8/topics') return of({ topics: [], has_more: false });
         return of([]);
       },
       post: () => of({}),
@@ -104,6 +105,18 @@ describe('FactionPageComponent', () => {
     harness.detectChanges();
     expect(el().querySelector('app-faction-edit-modal')).not.toBeNull();
     expect(el().querySelector('app-entity-access')).toBeNull();
+  });
+
+  it('shows the topics block without the add box to those who cannot edit', async () => {
+    await harness.navigateByUrl('/faction/8');
+    expect(el().querySelector('app-faction-topics-block')).not.toBeNull();
+    expect(el().querySelector('.faction-topics-add')).toBeNull();
+  });
+
+  it('lets an editor link topics', async () => {
+    factionResponse!.access = { can_edit: true, can_delete: false, can_manage_access: false };
+    await harness.navigateByUrl('/faction/8');
+    expect(el().querySelector('.faction-topics-add')).not.toBeNull();
   });
 
   it('shows the access panel to those who manage access', async () => {
