@@ -1,0 +1,45 @@
+<div class="faction-topics">
+  @if (canEdit()) {
+    <div class="faction-topics-add">
+      <input type="text" name="factionTopicTerm" autocomplete="off"
+             [ngModel]="term()" (ngModelChange)="onTerm($event)"
+             placeholder="Add a general or lore topic..." i18n-placeholder="@@factionTopics.searchPlaceholder" />
+      @if (suggestions().length > 0) {
+        <ul class="autocomplete-list">
+          @for (item of suggestions(); track item.id) {
+            <li (click)="add(item)">{{ item.name }} <span class="faction-topic-subforum">({{ item.subforum_name }})</span></li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="faction-topics-error error-message">{{ message }}</p>
+  }
+
+  @if (isEmpty()) {
+    <p class="faction-topics-empty" i18n="@@factionTopics.empty">No topics yet.</p>
+  }
+
+  <ul class="faction-topics-items">
+    @for (item of rows(); track item.id) {
+      <li>
+        <a [routerLink]="['/viewtopic', item.id]">{{ item.name }}</a>&ngsp;
+        @if (item.isLore) {
+          <span class="faction-topic-type" i18n="@@factionTopics.typeLore">Lore</span>
+        } @else {
+          <span class="faction-topic-type" i18n="@@factionTopics.typeGeneral">General</span>
+        }
+        @if (canEdit()) {
+          &ngsp;<button type="button" class="faction-topic-remove" (click)="remove(item)"
+                  title="Remove from faction" i18n-title="@@factionTopics.remove" aria-label="Remove from faction" i18n-aria-label="@@factionTopics.remove">×</button>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (hasMore()) {
+    <button type="button" class="button faction-topics-load-more" (click)="loadMore()" i18n="@@factionTopics.loadMore">Load more</button>
+  }
+</div>

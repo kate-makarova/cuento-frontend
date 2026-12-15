@@ -31,6 +31,9 @@
   <h2 i18n="@@factionPage.chronologies">Chronologies</h2>
   <app-chronology-list-block [factionId]="f.id" />
 
+  <h2 i18n="@@factionPage.topics">Topics</h2>
+  <app-faction-topics-block [factionId]="f.id" [canEdit]="canEditTopics()" />
+
   @if (editing()) {
     <app-faction-edit-modal [faction]="f" (saved)="onSaved()" (closed)="editing.set(false)" />
   }
