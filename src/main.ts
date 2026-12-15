@@ -13,6 +13,7 @@ import { AngularLocaleLoaders, activateLocale, chooseLocale, readRuntimeLocales 
 import { RUNTIME_TEMPLATES, prepareRuntimeTemplates, readRuntimeTemplates } from './app/runtime-templates/runtime-templates';
 import { HEADER_OVERRIDABLE } from './app/components/header/header.component';
 import { NAVLINKS_OVERRIDABLE } from './app/components/navlinks/navlinks.component';
+import { ULINKS_OVERRIDABLE } from './app/components/ulinks/ulinks.component';
 
 // Explicit static imports so esbuild bundles only what's listed here.
 // The backend names one of these keys as a locale's angularLocale.
@@ -60,7 +61,7 @@ async function bootstrap(): Promise<void> {
   // The header is on every page, so it compiles before the first render; the rest compile on first use.
   const [localeId, runtimeTemplates] = await Promise.all([
     activateLocale(locale, ANGULAR_LOCALES),
-    prepareRuntimeTemplates(readRuntimeTemplates(window.__cuentoRuntimeTemplates), [HEADER_OVERRIDABLE, NAVLINKS_OVERRIDABLE]),
+    prepareRuntimeTemplates(readRuntimeTemplates(window.__cuentoRuntimeTemplates), [HEADER_OVERRIDABLE, NAVLINKS_OVERRIDABLE, ULINKS_OVERRIDABLE]),
   ]);
   const config = {
     ...appConfig,

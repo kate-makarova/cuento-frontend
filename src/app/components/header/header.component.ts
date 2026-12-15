@@ -8,11 +8,11 @@ import { NotificationService } from '../../services/notification.service';
 import { ApiService } from '../../services/api.service';
 import { NotificationsComponent } from '../notifications/notifications.component';
 import { NavlinksSlotDirective } from '../navlinks/navlinks-slot.directive';
-import { UlinksComponent } from '../ulinks/ulinks.component';
+import { UlinksSlotDirective } from '../ulinks/ulinks-slot.directive';
 import { RouterLinksDirective } from '../../directives/router-links.directive';
 import type { OverridableComponent } from '../../runtime-templates/runtime-templates';
 
-export const HEADER_IMPORTS = [NavlinksSlotDirective, UlinksComponent, NotificationsComponent, RouterLinksDirective];
+export const HEADER_IMPORTS = [NavlinksSlotDirective, UlinksSlotDirective, NotificationsComponent, RouterLinksDirective];
 
 interface WidgetField {
   field_name: string;

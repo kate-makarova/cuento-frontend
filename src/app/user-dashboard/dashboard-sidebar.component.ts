@@ -8,7 +8,7 @@ import { BoardService } from '../services/board.service';
 import { UserDashboardService } from '../services/user-dashboard.service';
 import { AuthService } from '../services/auth.service';
 import { NavlinksSlotDirective } from '../components/navlinks/navlinks-slot.directive';
-import { UlinksComponent } from '../components/ulinks/ulinks.component';
+import { UlinksSlotDirective } from '../components/ulinks/ulinks-slot.directive';
 import { Topic } from '../models/Topic';
 import { SubforumCreatePermissions } from '../models/UserDashboard';
 
@@ -59,7 +59,7 @@ interface SidebarCategory {
 @Component({
   selector: 'app-dashboard-sidebar',
   standalone: true,
-  imports: [RouterLink, NavlinksSlotDirective, UlinksComponent],
+  imports: [RouterLink, NavlinksSlotDirective, UlinksSlotDirective],
   templateUrl: './dashboard-sidebar.component.html',
   styleUrl: './dashboard-sidebar.component.css',
   encapsulation: ViewEncapsulation.None,

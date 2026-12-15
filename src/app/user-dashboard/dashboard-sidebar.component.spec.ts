@@ -6,7 +6,7 @@ import { DashboardSidebarComponent } from './dashboard-sidebar.component';
 import { ApiService } from '../services/api.service';
 import { AuthService } from '../services/auth.service';
 import { NavlinksSlotDirective } from '../components/navlinks/navlinks-slot.directive';
-import { UlinksComponent } from '../components/ulinks/ulinks.component';
+import { UlinksSlotDirective } from '../components/ulinks/ulinks-slot.directive';
 import { Category } from '../models/Category';
 import { Topic } from '../models/Topic';
 import { SubforumCreatePermissions } from '../models/UserDashboard';
@@ -58,7 +58,7 @@ describe('DashboardSidebarComponent', () => {
         { provide: AuthService, useValue: { isAuthenticated: signal(authenticated) } },
       ],
     }).overrideComponent(DashboardSidebarComponent, {
-      remove: { imports: [NavlinksSlotDirective, UlinksComponent] },
+      remove: { imports: [NavlinksSlotDirective, UlinksSlotDirective] },
       add: { imports: [StubNavlinksComponent, StubUlinksComponent] },
     });
     fixture = TestBed.createComponent(DashboardSidebarComponent);
