@@ -41,6 +41,7 @@ export class FooterStatisticsComponent implements OnInit, OnDestroy {
 
   activeUsers = signal<UserShort[]>([]);
   activeGuests = signal<number>(0);
+  activeBots = signal<number>(0);
 
   recentMode = signal<'users' | 'characters'>('users');
   recentUsers = signal<RecentUser[]>([]);
@@ -79,9 +80,10 @@ export class FooterStatisticsComponent implements OnInit, OnDestroy {
   }
 
   private fetchActiveUsers() {
-    this.apiService.get<{ guests: number; users: UserShort[] }>('active-users').subscribe(data => {
+    this.apiService.get<{ guests: number; bots: number; users: UserShort[] }>('active-users').subscribe(data => {
       this.activeUsers.set(data.users);
       this.activeGuests.set(data.guests);
+      this.activeBots.set(data.bots);
     });
   }
 }
