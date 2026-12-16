@@ -133,6 +133,32 @@
   animation: spin 0.8s linear infinite;
 }
 
+/* Arrange toggle of the smile picker; the drag-and-drop view itself is app-smile-arrange. */
+.smile-arrange-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.smile-arrange-hint {
+  flex: 1;
+  min-width: 0;
+  color: #666;
+}
+
+.smile-arrange-toggle {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
 .uploaded-smile-error {
   margin-top: 4px;
   font-size: 11px;

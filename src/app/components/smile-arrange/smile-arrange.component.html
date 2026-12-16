@@ -1,0 +1,22 @@
+@for (category of sections().categories; track category.id) {
+  <div class="smile-category">
+    @if (category.name) {
+      <div class="smile-category-name">{{ category.name }}</div>
+    }
+    <div class="smile-list" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="move(category.id, $event)">
+      @for (smile of category.smiles; track smile.id) {
+        <img cdkDrag [src]="smile.url" [title]="smile.text_form" class="smile-icon" alt="" />
+      }
+    </div>
+  </div>
+}
+@if (sections().uploaded.length > 0) {
+  <div class="smile-category uploaded-smiles">
+    <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
+    <div class="smile-list" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="move('uploaded', $event)">
+      @for (smile of sections().uploaded; track smile.id) {
+        <img cdkDrag [src]="smile.url" class="smile-icon" alt="" />
+      }
+    </div>
+  </div>
+}

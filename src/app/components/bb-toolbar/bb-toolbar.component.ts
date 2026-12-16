@@ -8,7 +8,9 @@ import { GridBuilderComponent } from '../grid-builder/grid-builder.component';
 import { TableBuilderComponent } from '../table-builder/table-builder.component';
 import { AudioPick, AudioSourcePickerComponent } from '../audio-source-picker/audio-source-picker.component';
 import { ApiService } from '../../services/api.service';
-import { Smile, SmileCategoryWithSmiles, SmileTree } from '../../models/Smile';
+import { Smile, SmileCategoryWithSmiles, SmileSections } from '../../models/Smile';
+import { SmileArrangeComponent } from '../smile-arrange/smile-arrange.component';
+import { SmileService } from '../../services/smile.service';
 import { AuthService } from '../../services/auth.service';
 import { BoardService } from '../../services/board.service';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
@@ -22,7 +24,7 @@ const SMILE_LOAD_RETRY_MS = 500;
 @Component({
   selector: 'app-bb-toolbar',
   standalone: true,
-  imports: [FormsModule, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
+  imports: [FormsModule, SmileArrangeComponent, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
   templateUrl: './bb-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './bb-toolbar.component.css',
@@ -31,6 +33,7 @@ export class BbToolbarComponent {
   private apiService = inject(ApiService);
   private authService = inject(AuthService);
   private boardService = inject(BoardService);
+  private smileService = inject(SmileService);
   private destroyRef = inject(DestroyRef);
 
   @Input() textarea: HTMLTextAreaElement | null = null;
@@ -76,6 +79,11 @@ export class BbToolbarComponent {
   });
   /** Existing uploaded smiles stay usable after uploads are switched off, so the section shows while there are any. */
   readonly showUploadedSmiles = computed(() => this.canUploadSmiles() || this.uploadedSmiles().length > 0);
+  /** Only members can save an order; guests see the default one. */
+  readonly canArrangeSmiles = this.authService.isAuthenticated;
+  /** While arranging, the picker shows the (lazily loaded) drag-and-drop view instead of insertable smiles. */
+  arrangingSmiles = signal(false);
+  readonly smileSections = computed<SmileSections>(() => ({ categories: this.smileCategories(), uploaded: this.uploadedSmiles() }));
   smileUploading = signal(false);
   smileError = signal<string | null>(null);
   private smilesLoaded = false;
@@ -108,10 +116,10 @@ export class BbToolbarComponent {
     }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
       this.smilesLoaded = true;
-      this.apiService.get<SmileTree>('smiles').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (data) => {
-          this.smileCategories.set(data.categories);
-          this.uploadedSmiles.set(data.uploaded);
+      this.smileService.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (tree) => {
+          this.smileCategories.set(tree.categories);
+          this.uploadedSmiles.set(tree.uploaded);
         },
         error: (err) => console.error('Failed to load smiles', err)
       });
@@ -526,11 +534,9 @@ export class BbToolbarComponent {
       this.smileError.set($localize`:@@postform.smileTooLarge:Smile image must be at most 512 KB.`);
       return;
     }
-    const formData = new FormData();
-    formData.append('file', file);
     this.smileError.set(null);
     this.smileUploading.set(true);
-    this.apiService.postForm<Smile>('smile/upload', formData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.smileService.upload(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (smile) => {
         this.whenImageLoads(smile.url, SMILE_LOAD_ATTEMPTS).then(() => {
           this.uploadedSmiles.update(list => [...list, smile]);
@@ -564,9 +570,28 @@ export class BbToolbarComponent {
 
   deleteUploadedSmile(smile: Smile) {
     this.smileError.set(null);
-    this.apiService.get(`smile/delete/${smile.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.smileService.delete(smile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.uploadedSmiles.update(list => list.filter(s => s.id !== smile.id)),
       error: () => this.smileError.set($localize`:@@postform.smileDeleteFailed:Failed to delete the smile.`),
+    });
+  }
+
+  toggleArrangingSmiles() {
+    this.arrangingSmiles.update(on => !on);
+  }
+
+  /** Shows the new order at once and saves it; puts the previous order back if saving fails. */
+  saveSmileOrder(sections: SmileSections) {
+    const previous = this.smileSections();
+    this.smileCategories.set(sections.categories);
+    this.uploadedSmiles.set(sections.uploaded);
+    this.smileError.set(null);
+    this.smileService.saveOrder(sections.categories, sections.uploaded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: () => {
+        this.smileCategories.set(previous.categories);
+        this.uploadedSmiles.set(previous.uploaded);
+        this.smileError.set($localize`:@@postform.smileOrderFailed:Failed to save the order of smiles.`);
+      },
     });
   }
 }

@@ -173,46 +173,64 @@
   }
   @if (activeArea === 'smile') {
     <div class="container" id="smile-area">
-      @for (category of smileCategories(); track category.id) {
-        <div class="smile-category">
-          @if (category.name) {
-            <div class="smile-category-name">{{ category.name }}</div>
+      @if (canArrangeSmiles()) {
+        <div class="smile-arrange-bar">
+          @if (arrangingSmiles()) {
+            <span class="smile-arrange-hint" i18n="@@postform.arrangeSmilesHint">Drag smiles to reorder them within their section.</span>
+            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" title="Done" i18n-title="@@postform.arrangeSmilesDone"><i class="bi bi-check-lg"></i></button>
+          } @else {
+            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" title="Arrange" i18n-title="@@postform.arrangeSmiles"><i class="bi bi-arrows-move"></i></button>
           }
-          <div class="smile-list">
-            @for (smile of category.smiles; track smile.id) {
-              <img
-                [src]="smile.url"
-                [title]="smile.text_form"
-                class="smile-icon"
-                (click)="insertSmile(smile.url)"
-                alt=""
-              />
-            }
-          </div>
         </div>
       }
-      @if (showUploadedSmiles()) {
-        <div class="smile-category uploaded-smiles">
-          <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
-          <div class="smile-list">
-            @for (smile of uploadedSmiles(); track smile.id) {
-              <span class="uploaded-smile">
-                <img [src]="smile.url" class="smile-icon" (click)="insertSmile(smile.url)" alt="" />
-                <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
-              </span>
+      @if (arrangingSmiles()) {
+        @defer {
+          <app-smile-arrange [sections]="smileSections()" (reordered)="saveSmileOrder($event)" />
+        } @loading {
+          <span class="uploaded-smile-loading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
+        }
+      } @else {
+        @for (category of smileCategories(); track category.id) {
+          <div class="smile-category">
+            @if (category.name) {
+              <div class="smile-category-name">{{ category.name }}</div>
             }
-            @if (smileUploading()) {
-              <span class="uploaded-smile-loading" title="Uploading smile…" i18n-title="@@postform.smileUploading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
-            }
-            @if (canUploadSmiles()) {
-              <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
-              <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
-            }
+            <div class="smile-list">
+              @for (smile of category.smiles; track smile.id) {
+                <img
+                  [src]="smile.url"
+                  [title]="smile.text_form"
+                  class="smile-icon"
+                  (click)="insertSmile(smile.url)"
+                  alt=""
+                />
+              }
+            </div>
           </div>
-          @if (smileError()) {
-            <div class="uploaded-smile-error">{{ smileError() }}</div>
-          }
-        </div>
+        }
+        @if (showUploadedSmiles()) {
+          <div class="smile-category uploaded-smiles">
+            <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
+            <div class="smile-list">
+              @for (smile of uploadedSmiles(); track smile.id) {
+                <span class="uploaded-smile">
+                  <img [src]="smile.url" class="smile-icon" (click)="insertSmile(smile.url)" alt="" />
+                  <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
+                </span>
+              }
+              @if (smileUploading()) {
+                <span class="uploaded-smile-loading" title="Uploading smile…" i18n-title="@@postform.smileUploading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
+              }
+              @if (canUploadSmiles()) {
+                <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
+                <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
+              }
+            </div>
+          </div>
+        }
+      }
+      @if (smileError()) {
+        <div class="uploaded-smile-error">{{ smileError() }}</div>
       }
     </div>
   }

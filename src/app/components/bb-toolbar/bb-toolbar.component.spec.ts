@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { BbToolbarComponent } from './bb-toolbar.component';
 import { ApiService } from '../../services/api.service';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -7,8 +7,10 @@ import { BoardService } from '../../services/board.service';
 import { Board } from '../../models/Board';
 import { signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
+import { SmileArrangeComponent } from '../smile-arrange/smile-arrange.component';
 import { of, Subject, throwError } from 'rxjs';
-import { Smile, SmileTree } from '../../models/Smile';
+import { Smile, SmileTree, UploadedSmile } from '../../models/Smile';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
 
 // Minimal stubs so the component can be instantiated without a real backend.
@@ -288,6 +290,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
   let tree: SmileTree;
   let api: {
     get: jasmine.Spy;
+    post: jasmine.Spy;
     postForm: jasmine.Spy;
   };
   const currentUser = signal<{ id: number } | null>(null);
@@ -295,15 +298,22 @@ describe('BbToolbarComponent – uploaded smiles', () => {
 
   const adminSmile: Smile = { id: 1, text_form: ':)', url: 'https://x/admin.png', category: null };
   const ownSmile: Smile = { id: 7, text_form: '', url: 'https://x/own.png', category: null };
+  const ownSmile2: Smile = { id: 9, text_form: '', url: 'https://x/own2.png', category: null };
+  const catSmile: Smile = { id: 3, text_form: '', url: 'https://x/cat.png', category: null };
+  const dogSmile: Smile = { id: 4, text_form: '', url: 'https://x/dog.png', category: null };
 
   function setup(loggedIn: boolean, settings: Partial<Board> = {}, ownSmiles: Smile[] = [ownSmile]) {
     currentUser.set(loggedIn ? { id: 2 } : null);
     board.set({ use_image_uploading: 'y', allow_custom_user_smiles: 'y', resize_custom_user_smiles: 'n', ...settings });
     tree = {
-      categories: [{ id: 1, name: 'Faces', smiles: [adminSmile] }],
+      version: '0.0',
+      categories: [
+        { id: 1, name: 'Faces', smiles: [adminSmile] },
+        { id: 2, name: 'Animals', smiles: [catSmile, dogSmile] },
+      ],
       uploaded: loggedIn ? ownSmiles : [],
     };
-    api.get.and.callFake((endpoint: string) => endpoint === 'smiles' ? of(tree) : of({ message: 'Smile deleted' }));
+    api.get.and.callFake((endpoint: string) => endpoint === 'smiles' ? of(tree) : of({ version: '0.1' }));
     fixture = TestBed.createComponent(BbToolbarComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -353,8 +363,10 @@ describe('BbToolbarComponent – uploaded smiles', () => {
   }
 
   beforeEach(async () => {
+    localStorage.removeItem('smiles');
     api = {
       get: jasmine.createSpy('get'),
+      post: jasmine.createSpy('post'),
       postForm: jasmine.createSpy('postForm'),
     };
     await TestBed.configureTestingModule({
@@ -370,14 +382,14 @@ describe('BbToolbarComponent – uploaded smiles', () => {
   it('renders the uploaded smiles category last, with only the user\'s own smiles', () => {
     setup(true);
 
-    expect(categoryNames()).toEqual(['Faces', 'Uploaded smiles']);
+    expect(categoryNames()).toEqual(['Faces', 'Animals', 'Uploaded smiles']);
     expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
   });
 
   it('does not render the uploaded smiles category for guests', () => {
     setup(false);
 
-    expect(categoryNames()).toEqual(['Faces']);
+    expect(categoryNames()).toEqual(['Faces', 'Animals']);
     expect(el().querySelector('.uploaded-smiles')).toBeNull();
   });
 
@@ -388,7 +400,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
       id: 8, text_form: '', category: null,
       url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
     };
-    const response = new Subject<Smile>();
+    const response = new Subject<UploadedSmile>();
     api.postForm.and.returnValue(response);
 
     selectFile(new File([new Uint8Array(100)], 'new.png', { type: 'image/png' }));
@@ -396,7 +408,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     expect(spinnerShown()).toBeTrue();
     expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
 
-    response.next(uploaded);
+    response.next({ ...uploaded, version: '0.1' });
     response.complete();
     await waitFor(() => !spinnerShown());
 
@@ -434,7 +446,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
   it('keeps existing uploaded smiles usable but hides the upload button when user smiles are disabled', () => {
     setup(true, { allow_custom_user_smiles: 'n' });
 
-    expect(categoryNames()).toEqual(['Faces', 'Uploaded smiles']);
+    expect(categoryNames()).toEqual(['Faces', 'Animals', 'Uploaded smiles']);
     expect(uploadedSmileUrls()).toEqual([ownSmile.url]);
     expect(el().querySelector('.uploaded-smile-delete')).not.toBeNull();
     expect(uploadButtonShown()).toBeFalse();
@@ -450,7 +462,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
   it('does not render the uploaded smiles category when uploads are disabled and the user has none', () => {
     setup(true, { allow_custom_user_smiles: 'n' }, []);
 
-    expect(categoryNames()).toEqual(['Faces']);
+    expect(categoryNames()).toEqual(['Faces', 'Animals']);
     expect(el().querySelector('.uploaded-smiles')).toBeNull();
   });
 
@@ -482,6 +494,94 @@ describe('BbToolbarComponent – uploaded smiles', () => {
 
     expect(api.get).toHaveBeenCalledWith(`smile/delete/${ownSmile.id}`);
     expect(uploadedSmileUrls()).toEqual([]);
+  });
+
+  describe('arranging', () => {
+    function arrangeButton(): HTMLButtonElement | null {
+      return el().querySelector('.smile-arrange-toggle');
+    }
+
+    /** Toggles arrange mode; switching it on renders the deferred drag view. */
+    async function toggleArranging() {
+      arrangeButton()!.click();
+      fixture.detectChanges();
+      const [block] = await fixture.getDeferBlocks();
+      if (block) await block.render(DeferBlockState.Complete);
+      fixture.detectChanges();
+    }
+
+    function arrangeView(): SmileArrangeComponent {
+      return fixture.debugElement.query(By.directive(SmileArrangeComponent)).componentInstance;
+    }
+
+    function sectionUrls(index: number): string[] {
+      const list = el().querySelectorAll('.smile-category')[index];
+      return Array.from(list.querySelectorAll('img')).map(img => img.getAttribute('src')!);
+    }
+
+    function drop(section: number | 'uploaded', previousIndex: number, currentIndex: number) {
+      arrangeView().move(section, { previousIndex, currentIndex });
+      fixture.detectChanges();
+    }
+
+    it('is offered to members only', () => {
+      setup(false);
+      expect(arrangeButton()).toBeNull();
+    });
+
+    it('swaps the insertable smiles for the drag view while on', async () => {
+      setup(true);
+      const textarea = document.createElement('textarea');
+      component.textarea = textarea;
+
+      await toggleArranging();
+      (el().querySelector('app-smile-arrange .smile-icon') as HTMLImageElement).click();
+
+      expect(textarea.value).toBe('');
+      expect(el().querySelector('.uploaded-smile-delete')).toBeNull();
+      expect(uploadButtonShown()).toBeFalse();
+      expect(arrangeButton()!.title).toBe('Done');
+      expect(arrangeButton()!.querySelector('i.bi-check-lg')).not.toBeNull();
+
+      await toggleArranging();
+      expect(el().querySelector('app-smile-arrange')).toBeNull();
+      (el().querySelector('.smile-icon') as HTMLImageElement).click();
+      expect(textarea.value).toBe(`[img]${adminSmile.url}[/img]`);
+    });
+
+    it('saves the full order after a smile is moved within its category', async () => {
+      setup(true, {}, [ownSmile, ownSmile2]);
+      api.post.and.returnValue(of({ version: '0.1' }));
+      await toggleArranging();
+
+      drop(2, 0, 1);
+
+      expect(sectionUrls(1)).toEqual([dogSmile.url, catSmile.url]);
+      expect(api.post).toHaveBeenCalledWith('smile/order', { smile_ids: [adminSmile.id, dogSmile.id, catSmile.id, ownSmile.id, ownSmile2.id] });
+    });
+
+    it('saves the full order after an uploaded smile is moved', async () => {
+      setup(true, {}, [ownSmile, ownSmile2]);
+      api.post.and.returnValue(of({ version: '0.1' }));
+      await toggleArranging();
+
+      drop('uploaded', 1, 0);
+      await toggleArranging();
+
+      expect(uploadedSmileUrls()).toEqual([ownSmile2.url, ownSmile.url]);
+      expect(api.post).toHaveBeenCalledWith('smile/order', { smile_ids: [adminSmile.id, catSmile.id, dogSmile.id, ownSmile2.id, ownSmile.id] });
+    });
+
+    it('puts the smiles back and explains when saving fails', async () => {
+      setup(true);
+      api.post.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await toggleArranging();
+
+      drop(2, 0, 1);
+
+      expect(sectionUrls(1)).toEqual([catSmile.url, dogSmile.url]);
+      expect(errorText()).toBe('Failed to save the order of smiles.');
+    });
   });
 });
 
