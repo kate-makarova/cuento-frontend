@@ -249,26 +249,8 @@
           }
           <div class="post-reactions">
             @if (post.reactions) {
-              @for (reaction of post.reactions; track reaction.reaction_id) {
-                <div class="reaction-chip">
-                  <img [src]="'/reactions/' + reaction.url" class="reaction-img" alt="" />
-                  <span class="reaction-count">{{ reaction.number }}</span>
-                  @if (ownReactionKeys().has(post.id + ':' + reaction.reaction_id)) {
-                    <button
-                      type="button"
-                      class="reaction-remove-btn"
-                      (click)="removeReaction(post.id, reaction.reaction_id)"
-                      title="Remove reaction"
-                      i18n-title="@@viewtopic.removeReaction"
-                    >×</button>
-                  }
-                  <div class="reaction-tooltip">
-                    @for (user of reaction.users; track user.id) {
-                      <a [routerLink]="['/profile', user.id]">{{ user.name }}</a>
-                    }
-                  </div>
-                </div>
-              }
+              <app-reaction-chips [reactions]="post.reactions" [removableIds]="removableReactionIds(post.id)"
+                                  (remove)="removeReaction(post.id, $event)" />
             }
             <div class="reaction-add-wrapper">
               @if (authService.isAuthenticated() && authService.currentUser()?.id !== post.author_user_id) {
@@ -281,7 +263,7 @@
               >+</button>
               }
               @if (reactionPickerPostId() === post.id) {
-                <div class="reaction-picker">
+                <div class="reaction-picker" [style]="reactionPickerStyle()">
                   @for (r of activeReactions(); track r.id) {
                     <button type="button" class="reaction-picker-item" (click)="addReaction(post.id, r.id)">
                       <img [src]="'/reactions/' + r.url" alt="" />

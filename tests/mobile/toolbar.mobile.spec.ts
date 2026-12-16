@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expectInViewport, expectNothingSticksOut } from './helpers/viewport';
+import { expectInViewport, expectNothingSticksOut, scrollToScreenCenter } from './helpers/viewport';
 
 // BB toolbar popups on the signature editor (Settings), reachable by any member.
 // Each popup opens in the page flow under the toolbar, so it must fit the width and not widen the page.
@@ -31,12 +31,8 @@ for (const { name, icon, area, brokenOn, bug } of AREAS) {
 
     const popup = page.locator(`#tags ${area}`);
     test.skip(await popup.evaluate(el => el.getBoundingClientRect().height === 0), 'Popup is empty on this instance (e.g. no smiles)');
-    // In page flow, so the page itself scrolls: centre it on the phone's screen first. Not
-    // scrollIntoView: on a page wider than the phone it centres in the taller layout viewport.
-    await popup.evaluate(el => {
-      const r = el.getBoundingClientRect();
-      window.scrollBy(0, r.top - (document.documentElement.clientHeight - r.height) / 2);
-    });
+    // In page flow, so the page itself scrolls: centre it on the phone's screen first.
+    await scrollToScreenCenter(popup);
     await expectInViewport(popup, { allowInnerScroll: true });
     await expectNothingSticksOut(popup);
 

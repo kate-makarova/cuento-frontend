@@ -1,0 +1,50 @@
+/* Kept here, not in main_style.css: deploys preserve each forum's main_style.css. The theme styles the
+   chip and the "who reacted" list (.reaction-tooltip, shown on .reaction-chip:hover); these rules add
+   the tap-to-open state for touch screens and keep the list on screen. */
+:host {
+  display: contents;
+}
+
+/* Hidden until hovered or opened (set here too so the behaviour does not depend on the theme), and
+   never wider than the screen. */
+.reaction-tooltip {
+  display: none;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reaction-chip:hover .reaction-tooltip,
+.reaction-chip.open .reaction-tooltip {
+  display: flex;
+}
+
+.reaction-chip.align-end .reaction-tooltip {
+  left: auto;
+  right: 0;
+}
+
+.reaction-remove-btn {
+  display: none;
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color, #ccc);
+  border-radius: 50%;
+  background: var(--bg-main, #fff);
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reaction-chip:hover .reaction-remove-btn,
+.reaction-chip.open .reaction-remove-btn {
+  display: inline-flex;
+}

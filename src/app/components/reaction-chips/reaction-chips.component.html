@@ -1,0 +1,28 @@
+@for (reaction of reactions(); track reaction.reaction_id) {
+  <div #chip class="reaction-chip"
+       role="button" tabindex="0"
+       aria-label="Who reacted" i18n-aria-label="@@reactionChips.whoReacted"
+       [class.open]="openId() === reaction.reaction_id"
+       [class.align-end]="alignEnd()"
+       [attr.aria-expanded]="openId() === reaction.reaction_id"
+       (click)="toggle(reaction.reaction_id, chip)"
+       (keydown.enter)="onKeydown($event, reaction.reaction_id, chip)"
+       (keydown.space)="onKeydown($event, reaction.reaction_id, chip)">
+    <img [src]="'/reactions/' + reaction.url" class="reaction-img" alt="" />
+    <span class="reaction-count">{{ reaction.number }}</span>
+    @if (removableIds().has(reaction.reaction_id)) {
+      <button
+        type="button"
+        class="reaction-remove-btn"
+        (click)="onRemove($event, reaction.reaction_id)"
+        title="Remove reaction"
+        i18n-title="@@viewtopic.removeReaction"
+      >×</button>
+    }
+    <div class="reaction-tooltip">
+      @for (user of reaction.users; track user.id) {
+        <a [routerLink]="['/profile', user.id]">{{ user.name }}</a>
+      }
+    </div>
+  </div>
+}

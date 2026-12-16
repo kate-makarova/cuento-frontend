@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, numberAttribute, signal, ChangeDetectionStrategy } from '@angular/core';
+import { ReactionChipsComponent } from '../components/reaction-chips/reaction-chips.component';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../services/api.service';
@@ -28,6 +29,7 @@ interface CharacterPostsResponse {
   standalone: true,
   imports: [
     RouterLink,
+    ReactionChipsComponent,
     BreadcrumbsComponent,
     CharacterProfileComponent,
     SafeHtmlPipe,
