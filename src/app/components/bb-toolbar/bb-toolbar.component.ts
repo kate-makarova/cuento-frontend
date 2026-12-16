@@ -3,13 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule } from '@angular/forms';
-import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ImageUploadComponent } from '../image-upload/image-upload.component';
 import { GridBuilderComponent } from '../grid-builder/grid-builder.component';
 import { TableBuilderComponent } from '../table-builder/table-builder.component';
 import { AudioPick, AudioSourcePickerComponent } from '../audio-source-picker/audio-source-picker.component';
 import { ApiService } from '../../services/api.service';
-import { Smile, SmileCategoryWithSmiles } from '../../models/Smile';
+import { Smile, SmileCategoryWithSmiles, SmileSections } from '../../models/Smile';
+import { SmileArrangeComponent } from '../smile-arrange/smile-arrange.component';
 import { SmileService } from '../../services/smile.service';
 import { AuthService } from '../../services/auth.service';
 import { BoardService } from '../../services/board.service';
@@ -24,7 +24,7 @@ const SMILE_LOAD_RETRY_MS = 500;
 @Component({
   selector: 'app-bb-toolbar',
   standalone: true,
-  imports: [FormsModule, CdkDropList, CdkDrag, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
+  imports: [FormsModule, SmileArrangeComponent, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
   templateUrl: './bb-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './bb-toolbar.component.css',
@@ -81,8 +81,9 @@ export class BbToolbarComponent {
   readonly showUploadedSmiles = computed(() => this.canUploadSmiles() || this.uploadedSmiles().length > 0);
   /** Only members can save an order; guests see the default one. */
   readonly canArrangeSmiles = this.authService.isAuthenticated;
-  /** While arranging, smiles are dragged into a new order instead of being inserted on click. */
+  /** While arranging, the picker shows the (lazily loaded) drag-and-drop view instead of insertable smiles. */
   arrangingSmiles = signal(false);
+  readonly smileSections = computed<SmileSections>(() => ({ categories: this.smileCategories(), uploaded: this.uploadedSmiles() }));
   smileUploading = signal(false);
   smileError = signal<string | null>(null);
   private smilesLoaded = false;
@@ -504,7 +505,6 @@ export class BbToolbarComponent {
   }
 
   insertSmile(url: string) {
-    if (this.arrangingSmiles()) return;
     if (this.editor) {
       this.editor.insertHtmlAtCursor(`<img src="${url}" class="smile">`);
       this.activeArea = null;
@@ -580,28 +580,16 @@ export class BbToolbarComponent {
     this.arrangingSmiles.update(on => !on);
   }
 
-  /** Moves a smile within its own section (an admin category id, or 'uploaded') and saves the new order; reverts if saving fails. */
-  moveSmile(section: number | 'uploaded', event: CdkDragDrop<Smile[]>) {
-    if (event.previousIndex === event.currentIndex) return;
-    const previousCategories = this.smileCategories();
-    const previousUploaded = this.uploadedSmiles();
-    const move = (list: Smile[]) => {
-      const copy = [...list];
-      moveItemInArray(copy, event.previousIndex, event.currentIndex);
-      return copy;
-    };
-    const categories = section === 'uploaded'
-      ? previousCategories
-      : previousCategories.map(c => c.id === section ? { ...c, smiles: move(c.smiles) } : c);
-    const uploaded = section === 'uploaded' ? move(previousUploaded) : previousUploaded;
-
-    this.smileCategories.set(categories);
-    this.uploadedSmiles.set(uploaded);
+  /** Shows the new order at once and saves it; puts the previous order back if saving fails. */
+  saveSmileOrder(sections: SmileSections) {
+    const previous = this.smileSections();
+    this.smileCategories.set(sections.categories);
+    this.uploadedSmiles.set(sections.uploaded);
     this.smileError.set(null);
-    this.smileService.saveOrder(categories, uploaded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.smileService.saveOrder(sections.categories, sections.uploaded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: () => {
-        this.smileCategories.set(previousCategories);
-        this.uploadedSmiles.set(previousUploaded);
+        this.smileCategories.set(previous.categories);
+        this.uploadedSmiles.set(previous.uploaded);
         this.smileError.set($localize`:@@postform.smileOrderFailed:Failed to save the order of smiles.`);
       },
     });

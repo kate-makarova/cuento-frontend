@@ -24,6 +24,12 @@ export interface SmileTree {
   uploaded: Smile[];
 }
 
+/** The picker's sections in display order: admin categories, then the user's uploaded smiles. */
+export interface SmileSections {
+  categories: SmileCategoryWithSmiles[];
+  uploaded: Smile[];
+}
+
 /** The user's smiles version after one of their own smile writes. */
 export interface SmileVersion {
   version: string;

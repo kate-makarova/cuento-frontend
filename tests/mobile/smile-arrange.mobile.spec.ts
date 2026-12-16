@@ -18,6 +18,7 @@ test.describe('smile picker arrange mode', () => {
 
     await toggle.tap();
     await expect(area.locator('.smile-arrange-hint')).toBeVisible();
+    await expect(area.locator('app-smile-arrange')).toBeVisible();
     await scrollToScreenCenter(area);
     await expectInViewport(area, { allowInnerScroll: true });
     await expectNothingSticksOut(area);
@@ -35,6 +36,8 @@ test.describe('smile picker arrange mode', () => {
     test.skip(await icons.count() < 3, 'Needs an admin smile category with at least 3 smiles');
 
     await area.locator('.smile-arrange-toggle').tap();
+    // The drag view is loaded on demand and replaces the insertable smiles.
+    await expect(area.locator('app-smile-arrange .smile-icon').first()).toBeVisible();
     await scrollToScreenCenter(firstList);
     const draggedSrc = await icons.nth(0).getAttribute('src');
     const from = (await icons.nth(0).boundingBox())!;

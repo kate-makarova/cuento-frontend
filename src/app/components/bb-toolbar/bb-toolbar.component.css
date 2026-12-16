@@ -133,7 +133,7 @@
   animation: spin 0.8s linear infinite;
 }
 
-/* Reorder mode of the smile picker (cdkDrag elements; the preview is appended to <body>, so it is styled globally by the CDK). */
+/* Arrange toggle of the smile picker; the drag-and-drop view itself is app-smile-arrange. */
 .smile-arrange-bar {
   display: flex;
   align-items: center;
@@ -153,28 +153,6 @@
   padding: 1px 8px;
   font-size: 11px;
   cursor: pointer;
-}
-
-.arranging-smiles .smile-icon {
-  cursor: move;
-  touch-action: none;
-}
-
-.arranging-smiles .smile-icon:hover {
-  opacity: 1;
-}
-
-.uploaded-smile-items {
-  min-height: 24px;
-}
-
-.cdk-drag-placeholder {
-  opacity: 0.3;
-}
-
-.cdk-drag-animating,
-.smile-list.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
-  transition: transform 200ms ease;
 }
 
 .uploaded-smile-error {

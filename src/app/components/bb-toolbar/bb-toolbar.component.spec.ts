@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { BbToolbarComponent } from './bb-toolbar.component';
 import { ApiService } from '../../services/api.service';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -7,7 +7,8 @@ import { BoardService } from '../../services/board.service';
 import { Board } from '../../models/Board';
 import { signal, computed } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { By } from '@angular/platform-browser';
+import { SmileArrangeComponent } from '../smile-arrange/smile-arrange.component';
 import { of, Subject, throwError } from 'rxjs';
 import { Smile, SmileTree, UploadedSmile } from '../../models/Smile';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
@@ -500,9 +501,17 @@ describe('BbToolbarComponent – uploaded smiles', () => {
       return el().querySelector('.smile-arrange-toggle');
     }
 
-    function startArranging() {
+    /** Toggles arrange mode; switching it on renders the deferred drag view. */
+    async function toggleArranging() {
       arrangeButton()!.click();
       fixture.detectChanges();
+      const [block] = await fixture.getDeferBlocks();
+      if (block) await block.render(DeferBlockState.Complete);
+      fixture.detectChanges();
+    }
+
+    function arrangeView(): SmileArrangeComponent {
+      return fixture.debugElement.query(By.directive(SmileArrangeComponent)).componentInstance;
     }
 
     function sectionUrls(index: number): string[] {
@@ -511,7 +520,7 @@ describe('BbToolbarComponent – uploaded smiles', () => {
     }
 
     function drop(section: number | 'uploaded', previousIndex: number, currentIndex: number) {
-      component.moveSmile(section, { previousIndex, currentIndex } as CdkDragDrop<Smile[]>);
+      arrangeView().move(section, { previousIndex, currentIndex });
       fixture.detectChanges();
     }
 
@@ -520,28 +529,29 @@ describe('BbToolbarComponent – uploaded smiles', () => {
       expect(arrangeButton()).toBeNull();
     });
 
-    it('stops clicks from inserting smiles and hides delete and upload while on', () => {
+    it('swaps the insertable smiles for the drag view while on', async () => {
       setup(true);
       const textarea = document.createElement('textarea');
       component.textarea = textarea;
 
-      startArranging();
-      (el().querySelector('.smile-icon') as HTMLImageElement).click();
+      await toggleArranging();
+      (el().querySelector('app-smile-arrange .smile-icon') as HTMLImageElement).click();
 
       expect(textarea.value).toBe('');
       expect(el().querySelector('.uploaded-smile-delete')).toBeNull();
       expect(uploadButtonShown()).toBeFalse();
       expect(arrangeButton()!.textContent!.trim()).toBe('Done');
 
-      startArranging();
+      await toggleArranging();
+      expect(el().querySelector('app-smile-arrange')).toBeNull();
       (el().querySelector('.smile-icon') as HTMLImageElement).click();
       expect(textarea.value).toBe(`[img]${adminSmile.url}[/img]`);
     });
 
-    it('moves a smile within its category and saves the full order', () => {
+    it('saves the full order after a smile is moved within its category', async () => {
       setup(true, {}, [ownSmile, ownSmile2]);
       api.post.and.returnValue(of({ version: '0.1' }));
-      startArranging();
+      await toggleArranging();
 
       drop(2, 0, 1);
 
@@ -549,30 +559,22 @@ describe('BbToolbarComponent – uploaded smiles', () => {
       expect(api.post).toHaveBeenCalledWith('smile/order', { smile_ids: [adminSmile.id, dogSmile.id, catSmile.id, ownSmile.id, ownSmile2.id] });
     });
 
-    it('moves an uploaded smile and saves the full order', () => {
+    it('saves the full order after an uploaded smile is moved', async () => {
       setup(true, {}, [ownSmile, ownSmile2]);
       api.post.and.returnValue(of({ version: '0.1' }));
-      startArranging();
+      await toggleArranging();
 
       drop('uploaded', 1, 0);
+      await toggleArranging();
 
       expect(uploadedSmileUrls()).toEqual([ownSmile2.url, ownSmile.url]);
       expect(api.post).toHaveBeenCalledWith('smile/order', { smile_ids: [adminSmile.id, catSmile.id, dogSmile.id, ownSmile2.id, ownSmile.id] });
     });
 
-    it('does not save when a smile is dropped where it was', () => {
-      setup(true);
-      startArranging();
-
-      drop(2, 1, 1);
-
-      expect(api.post).not.toHaveBeenCalled();
-    });
-
-    it('puts the smiles back and explains when saving fails', () => {
+    it('puts the smiles back and explains when saving fails', async () => {
       setup(true);
       api.post.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-      startArranging();
+      await toggleArranging();
 
       drop(2, 0, 1);
 

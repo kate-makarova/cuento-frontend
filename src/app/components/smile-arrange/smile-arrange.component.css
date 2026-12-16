@@ -1,0 +1,17 @@
+.smile-icon {
+  cursor: move;
+  touch-action: none;
+}
+
+.smile-icon:hover {
+  opacity: 1;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+
+.cdk-drag-animating,
+.smile-list.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
