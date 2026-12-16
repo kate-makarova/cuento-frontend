@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:visual": "playwright test tests/visual-tour.spec.ts",
+    "test:mobile": "playwright test --config playwright.mobile.config.ts",
     "test:browserstack": "browserstack-node-sdk playwright test tests/visual-tour.spec.ts",
     "postinstall": "npm update browserstack-node-sdk",
     "test:visual-browserstack": "browserstack-node-sdk playwright test tests/visual-tour.spec.ts"
