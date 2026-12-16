@@ -177,9 +177,9 @@
         <div class="smile-arrange-bar">
           @if (arrangingSmiles()) {
             <span class="smile-arrange-hint" i18n="@@postform.arrangeSmilesHint">Drag smiles to reorder them within their section.</span>
-            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" i18n="@@postform.arrangeSmilesDone">Done</button>
+            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" title="Done" i18n-title="@@postform.arrangeSmilesDone"><i class="bi bi-check-lg"></i></button>
           } @else {
-            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" i18n="@@postform.arrangeSmiles">Arrange</button>
+            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" title="Arrange" i18n-title="@@postform.arrangeSmiles"><i class="bi bi-arrows-move"></i></button>
           }
         </div>
       }

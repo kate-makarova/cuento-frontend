@@ -540,7 +540,8 @@ describe('BbToolbarComponent – uploaded smiles', () => {
       expect(textarea.value).toBe('');
       expect(el().querySelector('.uploaded-smile-delete')).toBeNull();
       expect(uploadButtonShown()).toBeFalse();
-      expect(arrangeButton()!.textContent!.trim()).toBe('Done');
+      expect(arrangeButton()!.title).toBe('Done');
+      expect(arrangeButton()!.querySelector('i.bi-check-lg')).not.toBeNull();
 
       await toggleArranging();
       expect(el().querySelector('app-smile-arrange')).toBeNull();
