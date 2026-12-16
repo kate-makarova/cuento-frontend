@@ -30,8 +30,9 @@
     } @else {
       <span style="font-weight:bold" i18n="@@currentlyActive.title">Currently active</span>
     }
-    <ng-container i18n="@@currentlyActive.guests"> {{ activeGuests() }} гостей,</ng-container>
-    <ng-container i18n="@@currentlyActive.users"> {{ activeUsers().length }} игроков:</ng-container>
+    <ng-container i18n="@@currentlyActive.guests"> {{ activeGuests() }} guests,</ng-container>
+    <ng-container i18n="@@currentlyActive.bots"> {{ activeBots() }} bots,</ng-container>
+    <ng-container i18n="@@currentlyActive.users"> {{ activeUsers().length }} users:</ng-container>
     @for (user of activeUsers(); track user.id; let last = $last) {
       <a class="group4" [routerLink]="['/profile', user.id]">{{ user.username }}</a>@if (!last) {, }
     }

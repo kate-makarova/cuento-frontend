@@ -178,6 +178,8 @@ export interface ActiveUserInfo {
   user_id: number;
   username: string;
   is_guest?: boolean;
+  is_bot?: boolean;
+  bot_name?: string;
   current_page_type: string;
   current_page_id: string | null;
   current_page_name: string | null;

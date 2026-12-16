@@ -72,6 +72,15 @@ export class ActiveUsersComponent implements OnInit, OnDestroy {
     return [...users].sort((a, b) => b.last_active.localeCompare(a.last_active));
   }
 
+  botLabel(user: ActiveUserInfo): string {
+    if (!user.is_bot) {
+      return '';
+    }
+    return user.bot_name
+      ? $localize`:@@activeUsers.botNamed:[Bot ${user.bot_name}:INTERPOLATION:]`
+      : $localize`:@@activeUsers.bot:[Bot]`;
+  }
+
   pageLabel(user: ActiveUserInfo): string {
     if (user.current_page_type === 'topic' && user.current_page_name) {
       return user.current_page_name;
