@@ -1,25 +1,14 @@
-/* Kept here, not in main_style.css: deploys preserve each forum's main_style.css. */
-.reaction-remove-btn {
-  display: none;
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-color, #ccc);
-  border-radius: 50%;
-  background: var(--bg-main, #fff);
-  color: inherit;
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.reaction-chip:hover .reaction-remove-btn {
-  display: inline-flex;
+/* Kept here, not in main_style.css: deploys preserve each forum's main_style.css.
+   Reaction picker: fixed on screen at the place computed by placeReactionPicker (left, width, top or
+   bottom, max-height), so it neither shrinks to the 26px "+" wrapper nor depends on the post layout,
+   and scrolls inside when there are more reactions than fit. */
+.reaction-picker {
+  position: fixed;
+  right: auto;
+  min-width: 0;
+  max-width: none;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .topic-title-actions {

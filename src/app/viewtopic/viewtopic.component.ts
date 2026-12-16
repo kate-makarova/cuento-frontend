@@ -1,5 +1,6 @@
-import {Component, effect, inject, Input, OnInit, OnDestroy, ViewChild, signal, computed, numberAttribute, input, untracked, LOCALE_ID, ChangeDetectionStrategy} from '@angular/core';
+import {Component, effect, HostListener, inject, Input, OnInit, OnDestroy, ViewChild, signal, computed, numberAttribute, input, untracked, LOCALE_ID, ChangeDetectionStrategy} from '@angular/core';
 import {Title} from '@angular/platform-browser';
+import {DOCUMENT} from '@angular/common';
 import {PostFormComponent} from '../components/post-form/post-form.component';
 import {TopicService} from '../services/topic.service';
 import {Router, RouterLink, ActivatedRoute} from '@angular/router';
@@ -37,6 +38,8 @@ import { StandardWarning } from '../models/StandardWarning';
 import { FormsModule } from '@angular/forms';
 import { PostSidebarComponent } from '../components/post-sidebar/post-sidebar.component';
 import { EntityAccessComponent } from '../components/entity-access/entity-access.component';
+import { ReactionChipsComponent } from '../components/reaction-chips/reaction-chips.component';
+import { PickerPlacement, placeReactionPicker } from '../utils/reaction-picker-placement';
 
 function coerceToPage(value: unknown): number {
   const num = numberAttribute(value, 1);
@@ -48,6 +51,7 @@ function coerceToPage(value: unknown): number {
   host: { class: 'pun-page' },
   imports: [
     AssociationsBlockComponent,
+    ReactionChipsComponent,
     PostFormComponent,
     RouterLink,
     CharacterProfileComponent,
@@ -81,6 +85,7 @@ export class ViewtopicComponent implements OnInit, OnDestroy, ConfirmsLeave {
   episodeService = inject(EpisodeService);
   wantedCharacterService = inject(WantedCharacterService);
   authService = inject(AuthService);
+  private document = inject(DOCUMENT);
   boardService = inject(BoardService);
   previewService = inject(PreviewService);
   private notificationService = inject(NotificationService);
@@ -215,18 +220,28 @@ export class ViewtopicComponent implements OnInit, OnDestroy, ConfirmsLeave {
   }
 
   reactionPickerPostId = signal<number | null>(null);
-  /** "postId:reactionId" keys of the chips the current user has reacted with. */
-  ownReactionKeys = computed(() => {
-    const userId = this.authService.currentUser()?.id;
-    const keys = new Set<string>();
-    if (!userId) return keys;
-    for (const post of this.currentPagePosts()) {
-      for (const r of post.reactions ?? []) {
-        if (r.users.some(u => u.id === userId)) keys.add(`${post.id}:${r.reaction_id}`);
-      }
-    }
-    return keys;
+  /** Screen position of the open reaction picker, computed from its "+" button when it opens. */
+  reactionPickerPlacement = signal<PickerPlacement | null>(null);
+  reactionPickerStyle = computed(() => {
+    const place = this.reactionPickerPlacement();
+    if (!place) return {};
+    return {
+      left: `${place.left}px`, width: `${place.width}px`, maxHeight: `${place.maxHeight}px`,
+      top: `${place.top}px`, bottom: 'auto', transform: place.opensUp ? 'translateY(-100%)' : 'none',
+    };
   });
+  /** Per post id: the reaction ids the current user has reacted with (they get a remove button). */
+  ownReactionIds = computed(() => {
+    const userId = this.authService.currentUser()?.id;
+    const byPost = new Map<number, Set<number>>();
+    if (!userId) return byPost;
+    for (const post of this.currentPagePosts()) {
+      const own = new Set((post.reactions ?? []).filter(r => r.users.some(u => u.id === userId)).map(r => r.reaction_id));
+      if (own.size) byPost.set(post.id, own);
+    }
+    return byPost;
+  });
+  private readonly noReactionIds: ReadonlySet<number> = new Set();
   activeReactions = signal<Reaction[]>([]);
   isSubmitting = signal(false);
   private activeReactionsLoaded = false;
@@ -1014,9 +1029,18 @@ export class ViewtopicComponent implements OnInit, OnDestroy, ConfirmsLeave {
         error: (err) => console.error('Failed to load active reactions', err)
       });
     }
+    const { clientWidth, clientHeight } = this.document.documentElement;
+    const button = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.reactionPickerPlacement.set(placeReactionPicker(button, { width: clientWidth, height: clientHeight }));
     this.reactionPickerPostId.set(postId);
   }
 
+  removableReactionIds(postId: number): ReadonlySet<number> {
+    return this.ownReactionIds().get(postId) ?? this.noReactionIds;
+  }
+
+  // The picker is fixed to where its "+" was on screen, so it closes when the page scrolls away.
+  @HostListener('window:scroll')
   closeReactionPicker() {
     this.reactionPickerPostId.set(null);
   }

@@ -90,9 +90,24 @@ export async function expectNothingSticksOut(overlay: Locator): Promise<void> {
   expect(offenders.found, `sticks out of the ${offenders.width}px screen`).toEqual([]);
 }
 
+/**
+ * Scrolls the page so the element sits mid-screen, unless it is already fully on the phone's screen.
+ * Use instead of scrollIntoViewIfNeeded / scrollIntoView: on a page wider than the phone, those measure
+ * against the widened (taller) layout viewport, can leave the element below the visible screen, and the
+ * following tap then lands on something else.
+ */
+export async function scrollToScreenCenter(locator: Locator): Promise<void> {
+  await locator.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const screenHeight = document.documentElement.clientHeight;
+    if (r.top >= 0 && r.bottom <= screenHeight) return;
+    window.scrollBy(0, r.top - (screenHeight - r.height) / 2);
+  });
+}
+
 /** A control can be scrolled into view, sits inside the screen and is not covered by anything. */
 export async function expectTappable(locator: Locator): Promise<void> {
-  await locator.scrollIntoViewIfNeeded();
+  await scrollToScreenCenter(locator);
   await expectInViewport(locator);
   await locator.tap({ trial: true });
 }

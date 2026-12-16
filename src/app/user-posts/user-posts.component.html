@@ -54,17 +54,7 @@
             }
             @if (post.reactions?.length) {
               <div class="post-reactions">
-                @for (reaction of post.reactions; track reaction.reaction_id) {
-                  <div class="reaction-chip">
-                    <img [src]="'/reactions/' + reaction.url" class="reaction-img" alt="" />
-                    <span class="reaction-count">{{ reaction.number }}</span>
-                    <div class="reaction-tooltip">
-                      @for (user of reaction.users; track user.id) {
-                        <a [routerLink]="['/profile', user.id]">{{ user.name }}</a>
-                      }
-                    </div>
-                  </div>
-                }
+                <app-reaction-chips [reactions]="post.reactions!" />
               </div>
             }
           </div>

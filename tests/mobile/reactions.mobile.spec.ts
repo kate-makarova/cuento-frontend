@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { requireId } from './helpers/session';
-import { expectInViewport, expectNothingSticksOut, expectTappable } from './helpers/viewport';
+import { expectInViewport, expectNothingSticksOut, expectTappable, scrollToScreenCenter } from './helpers/viewport';
 
 // Reaction picker and "who reacted" tooltip on a topic page.
 // E2E_TOPIC_ID: a topic the test user can read, with a post by someone else and active reactions.
@@ -10,11 +10,7 @@ test.describe.configure({ mode: 'default' });
 
 // Each project and each test reacts with its own reactions, so no two tests can add or remove the same one.
 const PROJECT_OFFSET: Record<string, number> = { 'pixel-7': 0, 'iphone-13': 10, 'narrow-360': 20 };
-const SLICE = { pushedRight: 0, tooltip: 6, remove: 7 }; // pushedRight uses 6: offsets 0..5
-// Known bug: .reaction-picker is absolute inside the 26px "+" wrapper, so it shrinks to its 120px
-// min-width and, with many reactions, becomes a tall column opening upward past the top of the screen
-// (70 reactions: ~134x874px, top at -341px) without scrolling; at 360px it also passes the right edge.
-const PICKER_BUG = 'Reaction picker shrinks to min-width and runs off the top of the screen';
+const SLICE = { pushedRight: 0, tooltip: 6, remove: 7, rightEdge: 8, userPosts: 9 }; // pushedRight uses 6: 0..5
 
 interface Reacted { post_id: number; reaction_id: number }
 const added: Reacted[] = [];
@@ -33,12 +29,13 @@ function api<T>(page: Page, path: string, body?: unknown): Promise<T> {
   }, [path, body] as const) as Promise<T>;
 }
 
-// Reacts to the first post by someone else with this project's slice of the active reactions;
-// returns their image file names.
-async function react(page: Page, topicId: string, count: number, offset: number): Promise<string[]> {
+// Reacts to a post by someone else (the topic's first such post, or with `newest` the latest one) with
+// this project's slice of the active reactions; returns their image file names.
+async function react(page: Page, topicId: string, count: number, offset: number, newest = false): Promise<string[]> {
   const me = await page.evaluate(() => JSON.parse(localStorage.getItem('user') ?? '{}').id);
   const { posts } = await api<{ posts: { id: number; author_user_id: number }[] }>(page, `topic-posts/${topicId}?page=1`);
-  const post = posts.find(p => p.author_user_id !== me);
+  const others = posts.filter(p => p.author_user_id !== me);
+  const post = newest ? others[others.length - 1] : others[0];
   test.skip(!post, 'No post by another user in E2E_TOPIC_ID');
   const reactions = await api<{ id: number; url: string }[]>(page, 'reaction/list/active');
   const picked = reactions.slice(offset, offset + count);
@@ -67,7 +64,7 @@ async function openTopic(page: Page, topicId: string): Promise<Locator> {
 }
 
 async function openPicker(addButton: Locator): Promise<Locator> {
-  await addButton.scrollIntoViewIfNeeded();
+  await scrollToScreenCenter(addButton);
   await addButton.tap();
   const picker = addButton.page().locator('.reaction-picker');
   await expect(picker.locator('.reaction-picker-item').first()).toBeAttached();
@@ -78,11 +75,12 @@ async function expectPickerFits(picker: Locator): Promise<void> {
   await expectInViewport(picker, { allowInnerScroll: true });
   await expectNothingSticksOut(picker);
   await expectTappable(picker.locator('.reaction-picker-item').first());
+  // The last reactions are reached by scrolling inside the picker (scrolling the page closes it).
+  await picker.evaluate(el => { el.scrollTop = el.scrollHeight; });
   await expectTappable(picker.locator('.reaction-picker-item').last());
 }
 
 test('reaction picker fits the screen and closes on outside tap', async ({ page }) => {
-  test.fail(true, PICKER_BUG);
   const topicId = requireId('E2E_TOPIC_ID');
   const picker = await openPicker(await openTopic(page, topicId));
   await expectPickerFits(picker);
@@ -92,7 +90,6 @@ test('reaction picker fits the screen and closes on outside tap', async ({ page 
 });
 
 test('reaction picker fits when opened from a "+" pushed right by reactions', async ({ page }, testInfo) => {
-  test.fail(true, PICKER_BUG);
   const topicId = requireId('E2E_TOPIC_ID');
   await page.goto('/');
   await react(page, topicId, 6, (PROJECT_OFFSET[testInfo.project.name] ?? 0) + SLICE.pushedRight);
@@ -101,20 +98,14 @@ test('reaction picker fits when opened from a "+" pushed right by reactions', as
   await expectPickerFits(picker);
 });
 
-// Known bug: the "who reacted" list and the remove × show only on .reaction-chip:hover. WebKit (iOS)
-// gives :hover on tap only to elements with a click handler, and the chip has none, so on an iPhone
-// neither appears.
-const HOVER_ONLY_BUG = 'Reaction chip tooltip and remove button need :hover, which a tap does not give in WebKit';
-
-test('"who reacted" tooltip fits the screen', async ({ page, browserName }, testInfo) => {
-  test.fail(browserName === 'webkit', HOVER_ONLY_BUG);
+test('"who reacted" tooltip fits the screen', async ({ page }, testInfo) => {
   const topicId = requireId('E2E_TOPIC_ID');
   await page.goto('/');
   const [url] = await react(page, topicId, 1, (PROJECT_OFFSET[testInfo.project.name] ?? 0) + SLICE.tooltip);
   await openTopic(page, topicId);
 
   const chip = chipFor(page, url);
-  await chip.scrollIntoViewIfNeeded();
+  await scrollToScreenCenter(chip);
   await chip.tap();
 
   const tooltip = chip.locator('.reaction-tooltip');
@@ -122,20 +113,59 @@ test('"who reacted" tooltip fits the screen', async ({ page, browserName }, test
   await expectNothingSticksOut(tooltip);
 });
 
-test('own reaction can be removed with a tap', async ({ page, browserName }, testInfo) => {
-  test.fail(browserName === 'webkit', HOVER_ONLY_BUG);
+test('own reaction can be removed with a tap', async ({ page }, testInfo) => {
   const topicId = requireId('E2E_TOPIC_ID');
   await page.goto('/');
   const [url] = await react(page, topicId, 1, (PROJECT_OFFSET[testInfo.project.name] ?? 0) + SLICE.remove);
   await openTopic(page, topicId);
 
   const chip = chipFor(page, url);
-  await chip.scrollIntoViewIfNeeded();
+  await scrollToScreenCenter(chip);
   await chip.tap();
   const remove = chip.locator('.reaction-remove-btn');
-  // Fail fast (not a 30s timeout) when the button never shows: test.fail expects a failure, not a timeout.
   await expect(remove).toBeVisible({ timeout: 5_000 });
   await expectTappable(remove);
   await remove.tap();
   await expect(chip).toHaveCount(0);
+});
+
+test('"who reacted" list stays on screen for a chip near the right edge', async ({ page }, testInfo) => {
+  const topicId = requireId('E2E_TOPIC_ID');
+  await page.goto('/');
+  const offset = PROJECT_OFFSET[testInfo.project.name] ?? 0;
+  // Six reactions push the last chip toward the right edge of a phone screen.
+  const urls = await react(page, topicId, 6, offset + SLICE.pushedRight);
+  urls.push(...await react(page, topicId, 1, offset + SLICE.rightEdge));
+  await openTopic(page, topicId);
+
+  const chip = chipFor(page, urls[urls.length - 1]);
+  await scrollToScreenCenter(chip);
+  await chip.tap();
+  const tooltip = chip.locator('.reaction-tooltip');
+  await expectInViewport(tooltip);
+  await expectNothingSticksOut(tooltip);
+
+  // Tapping elsewhere closes it.
+  await page.locator('#pun-main h1').first().tap();
+  await expect(tooltip).toBeHidden();
+});
+
+test('"who reacted" list opens with a tap on the user posts page', async ({ page }, testInfo) => {
+  const topicId = requireId('E2E_TOPIC_ID');
+  await page.goto('/');
+  // The author's newest post is listed first, so it is not in the page's last screen: with the theme's
+  // header overflow, Chromium cannot scroll that last screen into view (max scroll uses the widened viewport).
+  const [url] = await react(page, topicId, 1, (PROJECT_OFFSET[testInfo.project.name] ?? 0) + SLICE.userPosts, true);
+  const { posts } = await api<{ posts: { id: number; author_user_id: number }[] }>(page, `topic-posts/${topicId}?page=1`);
+  const me = await page.evaluate(() => JSON.parse(localStorage.getItem('user') ?? '{}').id);
+  const author = posts.find(p => p.author_user_id !== me)!.author_user_id;
+  await page.goto(`/profile/${author}/posts`, { waitUntil: 'networkidle' });
+
+  const chip = chipFor(page, url).first();
+  await scrollToScreenCenter(chip);
+  await chip.tap();
+  const tooltip = chip.locator('.reaction-tooltip');
+  await expectInViewport(tooltip);
+  await expectNothingSticksOut(tooltip);
+  await expect(chip.locator('.reaction-remove-btn')).toHaveCount(0);
 });
