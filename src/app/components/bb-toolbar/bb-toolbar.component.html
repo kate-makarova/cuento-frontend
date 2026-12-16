@@ -172,15 +172,26 @@
     </div>
   }
   @if (activeArea === 'smile') {
-    <div class="container" id="smile-area">
+    <div class="container" id="smile-area" [class.arranging-smiles]="arrangingSmiles()">
+      @if (canArrangeSmiles()) {
+        <div class="smile-arrange-bar">
+          @if (arrangingSmiles()) {
+            <span class="smile-arrange-hint" i18n="@@postform.arrangeSmilesHint">Drag smiles to reorder them within their section.</span>
+            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" i18n="@@postform.arrangeSmilesDone">Done</button>
+          } @else {
+            <button type="button" class="smile-arrange-toggle" (click)="toggleArrangingSmiles()" i18n="@@postform.arrangeSmiles">Arrange</button>
+          }
+        </div>
+      }
       @for (category of smileCategories(); track category.id) {
         <div class="smile-category">
           @if (category.name) {
             <div class="smile-category-name">{{ category.name }}</div>
           }
-          <div class="smile-list">
+          <div class="smile-list" cdkDropList cdkDropListOrientation="mixed" [cdkDropListData]="category.smiles" [cdkDropListDisabled]="!arrangingSmiles()" (cdkDropListDropped)="moveSmile(category.id, $event)">
             @for (smile of category.smiles; track smile.id) {
               <img
+                cdkDrag
                 [src]="smile.url"
                 [title]="smile.text_form"
                 class="smile-icon"
@@ -195,24 +206,28 @@
         <div class="smile-category uploaded-smiles">
           <div class="smile-category-name" i18n="@@postform.uploadedSmiles">Uploaded smiles</div>
           <div class="smile-list">
-            @for (smile of uploadedSmiles(); track smile.id) {
-              <span class="uploaded-smile">
-                <img [src]="smile.url" class="smile-icon" (click)="insertSmile(smile.url)" alt="" />
-                <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
-              </span>
-            }
+            <div class="smile-list uploaded-smile-items" cdkDropList cdkDropListOrientation="mixed" [cdkDropListData]="uploadedSmiles()" [cdkDropListDisabled]="!arrangingSmiles()" (cdkDropListDropped)="moveSmile('uploaded', $event)">
+              @for (smile of uploadedSmiles(); track smile.id) {
+                <span class="uploaded-smile" cdkDrag>
+                  <img [src]="smile.url" class="smile-icon" (click)="insertSmile(smile.url)" alt="" />
+                  @if (!arrangingSmiles()) {
+                    <button type="button" class="uploaded-smile-delete" title="Delete smile" i18n-title="@@postform.deleteSmile" (click)="deleteUploadedSmile(smile)"><i class="bi bi-x"></i></button>
+                  }
+                </span>
+              }
+            </div>
             @if (smileUploading()) {
               <span class="uploaded-smile-loading" title="Uploading smile…" i18n-title="@@postform.smileUploading"><i class="bi bi-arrow-repeat smile-spinner"></i></span>
             }
-            @if (canUploadSmiles()) {
+            @if (canUploadSmiles() && !arrangingSmiles()) {
               <button type="button" class="uploaded-smile-add" title="Upload smile" i18n-title="@@postform.uploadSmile" [disabled]="smileUploading()" (click)="openSmileFilePicker()"><i class="bi bi-plus-lg"></i></button>
               <input #smileFileInput type="file" accept="image/*" hidden (change)="onSmileFileSelected($event)" />
             }
           </div>
-          @if (smileError()) {
-            <div class="uploaded-smile-error">{{ smileError() }}</div>
-          }
         </div>
+      }
+      @if (smileError()) {
+        <div class="uploaded-smile-error">{{ smileError() }}</div>
       }
     </div>
   }

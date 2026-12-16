@@ -3,12 +3,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule } from '@angular/forms';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { ImageUploadComponent } from '../image-upload/image-upload.component';
 import { GridBuilderComponent } from '../grid-builder/grid-builder.component';
 import { TableBuilderComponent } from '../table-builder/table-builder.component';
 import { AudioPick, AudioSourcePickerComponent } from '../audio-source-picker/audio-source-picker.component';
 import { ApiService } from '../../services/api.service';
-import { Smile, SmileCategoryWithSmiles, SmileTree } from '../../models/Smile';
+import { Smile, SmileCategoryWithSmiles } from '../../models/Smile';
+import { SmileService } from '../../services/smile.service';
 import { AuthService } from '../../services/auth.service';
 import { BoardService } from '../../services/board.service';
 import { WysiwygDocEditorComponent } from '../wysiwyg-editor/wysiwyg-doc-editor.component';
@@ -22,7 +24,7 @@ const SMILE_LOAD_RETRY_MS = 500;
 @Component({
   selector: 'app-bb-toolbar',
   standalone: true,
-  imports: [FormsModule, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
+  imports: [FormsModule, CdkDropList, CdkDrag, ImageUploadComponent, GridBuilderComponent, TableBuilderComponent, AudioSourcePickerComponent],
   templateUrl: './bb-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './bb-toolbar.component.css',
@@ -31,6 +33,7 @@ export class BbToolbarComponent {
   private apiService = inject(ApiService);
   private authService = inject(AuthService);
   private boardService = inject(BoardService);
+  private smileService = inject(SmileService);
   private destroyRef = inject(DestroyRef);
 
   @Input() textarea: HTMLTextAreaElement | null = null;
@@ -76,6 +79,10 @@ export class BbToolbarComponent {
   });
   /** Existing uploaded smiles stay usable after uploads are switched off, so the section shows while there are any. */
   readonly showUploadedSmiles = computed(() => this.canUploadSmiles() || this.uploadedSmiles().length > 0);
+  /** Only members can save an order; guests see the default one. */
+  readonly canArrangeSmiles = this.authService.isAuthenticated;
+  /** While arranging, smiles are dragged into a new order instead of being inserted on click. */
+  arrangingSmiles = signal(false);
   smileUploading = signal(false);
   smileError = signal<string | null>(null);
   private smilesLoaded = false;
@@ -108,10 +115,10 @@ export class BbToolbarComponent {
     }
     if (area === 'smile' && this.activeArea === 'smile' && !this.smilesLoaded) {
       this.smilesLoaded = true;
-      this.apiService.get<SmileTree>('smiles').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (data) => {
-          this.smileCategories.set(data.categories);
-          this.uploadedSmiles.set(data.uploaded);
+      this.smileService.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (tree) => {
+          this.smileCategories.set(tree.categories);
+          this.uploadedSmiles.set(tree.uploaded);
         },
         error: (err) => console.error('Failed to load smiles', err)
       });
@@ -497,6 +504,7 @@ export class BbToolbarComponent {
   }
 
   insertSmile(url: string) {
+    if (this.arrangingSmiles()) return;
     if (this.editor) {
       this.editor.insertHtmlAtCursor(`<img src="${url}" class="smile">`);
       this.activeArea = null;
@@ -526,11 +534,9 @@ export class BbToolbarComponent {
       this.smileError.set($localize`:@@postform.smileTooLarge:Smile image must be at most 512 KB.`);
       return;
     }
-    const formData = new FormData();
-    formData.append('file', file);
     this.smileError.set(null);
     this.smileUploading.set(true);
-    this.apiService.postForm<Smile>('smile/upload', formData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.smileService.upload(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (smile) => {
         this.whenImageLoads(smile.url, SMILE_LOAD_ATTEMPTS).then(() => {
           this.uploadedSmiles.update(list => [...list, smile]);
@@ -564,9 +570,40 @@ export class BbToolbarComponent {
 
   deleteUploadedSmile(smile: Smile) {
     this.smileError.set(null);
-    this.apiService.get(`smile/delete/${smile.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.smileService.delete(smile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.uploadedSmiles.update(list => list.filter(s => s.id !== smile.id)),
       error: () => this.smileError.set($localize`:@@postform.smileDeleteFailed:Failed to delete the smile.`),
+    });
+  }
+
+  toggleArrangingSmiles() {
+    this.arrangingSmiles.update(on => !on);
+  }
+
+  /** Moves a smile within its own section (an admin category id, or 'uploaded') and saves the new order; reverts if saving fails. */
+  moveSmile(section: number | 'uploaded', event: CdkDragDrop<Smile[]>) {
+    if (event.previousIndex === event.currentIndex) return;
+    const previousCategories = this.smileCategories();
+    const previousUploaded = this.uploadedSmiles();
+    const move = (list: Smile[]) => {
+      const copy = [...list];
+      moveItemInArray(copy, event.previousIndex, event.currentIndex);
+      return copy;
+    };
+    const categories = section === 'uploaded'
+      ? previousCategories
+      : previousCategories.map(c => c.id === section ? { ...c, smiles: move(c.smiles) } : c);
+    const uploaded = section === 'uploaded' ? move(previousUploaded) : previousUploaded;
+
+    this.smileCategories.set(categories);
+    this.uploadedSmiles.set(uploaded);
+    this.smileError.set(null);
+    this.smileService.saveOrder(categories, uploaded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      error: () => {
+        this.smileCategories.set(previousCategories);
+        this.uploadedSmiles.set(previousUploaded);
+        this.smileError.set($localize`:@@postform.smileOrderFailed:Failed to save the order of smiles.`);
+      },
     });
   }
 }
