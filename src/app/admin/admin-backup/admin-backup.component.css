@@ -1,0 +1,5 @@
+.files-archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

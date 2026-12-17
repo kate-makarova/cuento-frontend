@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, OnDestroy, OnInit, signal, viewChild } from '@angular/core';
 import { ArcElement, Chart, PieController, Tooltip } from 'chart.js';
 import { ApiService } from '../../../services/api.service';
+import { formatBytes } from '../../../utils/format-bytes';
 
 Chart.register(PieController, ArcElement, Tooltip);
 
@@ -45,24 +46,6 @@ const SLICE_LABELS: Record<string, string> = {
   other: $localize`:@@admin.disk.other:System and other`,
   free: $localize`:@@admin.disk.free:Free`,
 };
-
-const UNITS = [
-  $localize`:@@admin.disk.unitB:B`,
-  $localize`:@@admin.disk.unitKB:KB`,
-  $localize`:@@admin.disk.unitMB:MB`,
-  $localize`:@@admin.disk.unitGB:GB`,
-  $localize`:@@admin.disk.unitTB:TB`,
-];
-
-export function formatBytes(bytes: number): string {
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${unit === 0 ? value : value.toFixed(1)} ${UNITS[unit]}`;
-}
 
 export function legendRows(usage: DiskUsage): DiskLegendRow[] {
   return usage.slices.map(s => ({

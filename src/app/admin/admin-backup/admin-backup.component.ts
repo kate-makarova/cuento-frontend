@@ -1,16 +1,31 @@
-import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { ApiService } from '../../services/api.service';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { AuthService } from '../../services/auth.service';
 import { environment } from '../../../environments/environment';
 import { saveBlob } from '../../utils/save-blob';
+import { formatBytes } from '../../utils/format-bytes';
 
 type DownloadState = 'idle' | 'loading' | 'error';
 type RestoreState = 'idle' | 'loading' | 'success' | 'error';
 type SaveState = 'idle' | 'loading' | 'success' | 'error';
 type TriggerState = 'idle' | 'loading' | 'success' | 'error';
+
+export interface FilesArchiveStatus {
+  exists: boolean;
+  running: boolean;
+  created_at?: string;
+  file_name?: string;
+  size_bytes: number;
+  stale: boolean;
+  error?: string;
+}
+
+// How often the files archive status is reloaded while it is being generated.
+export const FILES_ARCHIVE_POLL_MS = 3000;
 
 interface GDriveBackupFile {
   id: string;
@@ -39,11 +54,13 @@ interface GDriveSettings {
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-backup.component.html',
+  styleUrl: './admin-backup.component.css',
 })
 export class AdminBackupComponent implements OnInit {
   private http = inject(HttpClient);
   private apiService = inject(ApiService);
   private authService = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
 
   downloadState = signal<DownloadState>('idle');
   restoreState = signal<RestoreState>('idle');
@@ -65,8 +82,84 @@ export class AdminBackupComponent implements OnInit {
   gdriveSaveState = signal<SaveState>('idle');
   gdriveTriggerState = signal<TriggerState>('idle');
 
+  filesArchive = signal<FilesArchiveStatus | null>(null);
+  filesArchiveStartFailed = signal(false);
+  filesArchiveDownloadState = signal<DownloadState>('idle');
+  filesArchiveDownloading = computed(() => this.filesArchiveDownloadState() === 'loading');
+  filesArchiveDownloadFailed = computed(() => this.filesArchiveDownloadState() === 'error');
+  filesArchiveBusy = computed(() => this.filesArchive()?.running === true || this.filesArchiveDownloading());
+  filesArchiveShowNone = computed(() => {
+    const status = this.filesArchive();
+    return !!status && !status.exists && !status.running;
+  });
+  // The stale warning and the last failure describe a finished run, so they wait while one runs.
+  filesArchiveShowStale = computed(() => {
+    const status = this.filesArchive();
+    return !!status && status.stale && !status.running;
+  });
+  filesArchiveFailure = computed(() => {
+    const status = this.filesArchive();
+    return status && !status.running ? status.error ?? '' : '';
+  });
+  filesArchiveSize = computed(() => {
+    const status = this.filesArchive();
+    return status?.exists ? formatBytes(status.size_bytes) : '';
+  });
+  private filesArchivePoll: ReturnType<typeof setTimeout> | undefined;
+
   ngOnInit() {
     this.loadGDriveSettings();
+    this.loadFilesArchive();
+    this.destroyRef.onDestroy(() => clearTimeout(this.filesArchivePoll));
+  }
+
+  private loadFilesArchive() {
+    this.apiService.get<FilesArchiveStatus>('admin/backup/files')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.filesArchive.set(status);
+          this.pollFilesArchiveWhileRunning();
+        },
+        // A failed reload during a run is retried, so the page does not stay on "Generating".
+        error: () => this.pollFilesArchiveWhileRunning(),
+      });
+  }
+
+  private pollFilesArchiveWhileRunning() {
+    clearTimeout(this.filesArchivePoll);
+    if (this.filesArchive()?.running) {
+      this.filesArchivePoll = setTimeout(() => this.loadFilesArchive(), FILES_ARCHIVE_POLL_MS);
+    }
+  }
+
+  generateFilesArchive() {
+    this.filesArchiveStartFailed.set(false);
+    this.apiService.post('admin/backup/files', {})
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.loadFilesArchive(),
+        error: () => {
+          this.filesArchiveStartFailed.set(true);
+          this.loadFilesArchive();
+        },
+      });
+  }
+
+  downloadFilesArchive() {
+    const status = this.filesArchive();
+    if (!status?.exists || !status.file_name) return;
+    const fileName = status.file_name;
+    this.filesArchiveDownloadState.set('loading');
+    this.apiService.getBlob('admin/backup/files/download')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          saveBlob(blob, fileName);
+          this.filesArchiveDownloadState.set('idle');
+        },
+        error: () => this.filesArchiveDownloadState.set('error'),
+      });
   }
 
   private loadGDriveSettings() {
@@ -185,3 +278,4 @@ export class AdminBackupComponent implements OnInit {
     });
   }
 }
+
