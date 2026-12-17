@@ -1,6 +1,6 @@
 <div id="pun-main" class="main">
   <div class="main-header">
-    <h1><span>Личные сообщения</span></h1>
+    <h1><span i18n="@@directchat.title">Direct messages</span></h1>
   </div>
 
   <div id="pm" class="category">
@@ -13,6 +13,7 @@
               [(ngModel)]="newChatTerm"
               (input)="onNewChatInput()"
               placeholder="Find user..."
+              i18n-placeholder="@@directchat.findUser"
               id="new-chat-input"
               name="new-chat-input"
               class="new-chat-input"
@@ -28,13 +29,31 @@
           <button class="button" [disabled]="!selectedNewChatUser" (click)="addChat()" i18n="@@directchat.addChat">Add Chat</button>
         </div>
 
+        <div class="pm-chat-search">
+          <input
+            type="search"
+            class="pm-chat-search-input"
+            name="chat-search"
+            autocomplete="off"
+            placeholder="Search chats..."
+            i18n-placeholder="@@directchat.searchChats"
+            [ngModel]="chatSearchTerm()"
+            (ngModelChange)="chatSearchTerm.set($event)" />
+        </div>
+
         <div class="main-item">
-          @for (chat of chatList(); track chat.chat_id) {
+          @if (noChatSearchResults()) {
+            <div class="pm-chat-search-empty" i18n="@@directchat.noChatsFound">No chats found</div>
+          }
+          @for (chat of visibleChats(); track chat.chat_id) {
             <div class="pm-contact" [class.active]="chat.chat_id === currentChat()?.chat_id" [class.pm-contact-blocked]="!!chat.chat_blocked_since_date" (click)="selectUser(chat)">
               <div class="tclcon">
                 <strong>{{ chat.username }}</strong>
                 @if (chat.chat_blocked_since_date) {
                   <i class="bi bi-slash-circle pm-blocked-icon" title="Blocked" i18n-title="@@directchat.blocked"></i>
+                }
+                @if (chat.last_message_date_localized) {
+                  <div class="pm-contact-date">{{ chat.last_message_date_localized }}</div>
                 }
               </div>
               @if (chat.unread_count > 0) {

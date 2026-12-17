@@ -19,6 +19,7 @@ export interface DirectMessageRaw {
   username: string;
   avatar: string | null;
   date_send: string;
+  date_send_localized?: string;
   date_received: string | null;
   date_received_localized: string | null;
   ciphertext: string;
@@ -40,4 +41,5 @@ export interface DirectChatListItem {
   username: string;
   unread_count: number;
   chat_blocked_since_date: string | null;
+  last_message_date_localized: string | null;
 }
