@@ -12,14 +12,19 @@ describe('placeReactionPicker', () => {
     expect(p.left).toBe(8);
   });
 
-  it('caps the width at 360px on wide screens and starts at the button', () => {
-    const p = placeReactionPicker(button(100, 500), { width: 1280, height: 800 });
+  it('caps the width at 360px on wide screens and opens to the left of the button', () => {
+    const p = placeReactionPicker(button(900, 500), { width: 1280, height: 800 });
     expect(p.width).toBe(360);
-    expect(p.left).toBe(100);
+    expect(p.left + p.width).toBe(926);
   });
 
-  it('shifts left when the button is near the right edge', () => {
-    const p = placeReactionPicker(button(1200, 500), { width: 1280, height: 800 });
+  it('shifts right when the button is near the left edge', () => {
+    const p = placeReactionPicker(button(100, 500), { width: 1280, height: 800 });
+    expect(p.left).toBe(8);
+  });
+
+  it('stays inside the right edge when the button is past it', () => {
+    const p = placeReactionPicker(button(1270, 500), { width: 1280, height: 800 });
     expect(p.left + p.width).toBe(1272);
   });
 
