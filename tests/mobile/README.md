@@ -28,3 +28,11 @@ Projects: `pixel-7` (Chromium), `iphone-13` (WebKit), `narrow-360` (Chromium, 36
 - Use the helpers in `helpers/viewport.ts`; do not measure boxes by hand in a spec.
 - Overlays that are known to be broken on mobile are marked `test.fail()` with a comment naming the
   problem; remove the mark in the change that fixes the layout (Playwright then reports it as passing).
+
+## Readability check (not a test)
+
+`readability/capture.mjs` renders whole pages on the same three phones and records screenshots and layout
+metrics (overflow, cut-off text, narrow columns, text sizes, tap targets) for the `mobile-readability` agent
+(`agents/mobile-readability.md` in the `claude` repo), which judges each page as readable or needing mobile adaptation.
+Run it directly with `node tests/mobile/readability/capture.mjs --out <dir> name=/route ...`; output goes
+under `test-results/`. It does not run with `npm run test:mobile`.
