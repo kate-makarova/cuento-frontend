@@ -47,6 +47,51 @@
     }
   </section>
 
+  @if (filesArchive(); as archive) {
+    <section class="backup-block files-archive">
+      <h3 i18n="@@admin.backup.filesTitle">Forum Files</h3>
+      <p i18n="@@admin.backup.filesDesc">An archive of the uploaded files: stylesheets, favicon, assets, reactions and avatars. Download it together with the SQL backup to move the forum to another server.</p>
+      @if (archive.exists) {
+        <p class="files-archive-info" i18n="@@admin.backup.filesGenerated">Generated {{ archive.created_at }}, {{ filesArchiveSize() }}</p>
+      } @else if (filesArchiveShowNone()) {
+        <p class="files-archive-info" i18n="@@admin.backup.filesNone">No archive has been generated yet.</p>
+      }
+      @if (filesArchiveShowStale()) {
+        <p class="warn-message files-archive-stale" i18n="@@admin.backup.filesStale">This archive is older than 24 hours. Files uploaded since then are not in it. Regenerate it before downloading.</p>
+      }
+      @if (archive.running) {
+        <p class="files-archive-running" i18n="@@admin.backup.filesGenerating">Generating the archive…</p>
+      }
+      <div class="files-archive-actions">
+        <button type="button" class="button" [disabled]="filesArchiveBusy()" (click)="generateFilesArchive()">
+          @if (archive.exists) {
+            <span i18n="@@admin.backup.filesRegenerate">Regenerate</span>
+          } @else {
+            <span i18n="@@admin.backup.filesGenerate">Generate archive</span>
+          }
+        </button>
+        @if (archive.exists) {
+          <button type="button" class="button" [disabled]="filesArchiveBusy()" (click)="downloadFilesArchive()">
+            @if (filesArchiveDownloading()) {
+              <span i18n="@@admin.backup.downloading">Downloading…</span>
+            } @else {
+              <span i18n="@@admin.backup.filesDownload">Download archive</span>
+            }
+          </button>
+        }
+      </div>
+      @if (filesArchiveFailure(); as failure) {
+        <p class="error-msg" i18n="@@admin.backup.filesFailed">Generating the archive failed: {{ failure }}</p>
+      }
+      @if (filesArchiveStartFailed()) {
+        <p class="error-msg" i18n="@@admin.backup.filesStartError">Could not start generating the archive.</p>
+      }
+      @if (filesArchiveDownloadFailed()) {
+        <p class="error-msg" i18n="@@admin.backup.filesDownloadError">Failed to download the archive.</p>
+      }
+    </section>
+  }
+
   @if (gdriveLoaded()) {
     <section class="backup-block">
       <h3 i18n="@@admin.backup.gdriveTitle">Google Drive Backup</h3>
