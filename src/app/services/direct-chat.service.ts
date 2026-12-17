@@ -282,6 +282,19 @@ export class DirectChatService {
     });
   }
 
+  /** Stamps the chat with the message's localized date and moves it to the top of the list. */
+  moveChatToTopOnMessage(raw: DirectMessageRaw): void {
+    this.chatListSignal.update(list => {
+      const chat = list.find(c => c.chat_id === raw.chat_id);
+      if (!chat) return list;
+      const updated: DirectChatListItem = {
+        ...chat,
+        last_message_date_localized: raw.date_send_localized ?? chat.last_message_date_localized,
+      };
+      return [updated, ...list.filter(c => c.chat_id !== raw.chat_id)];
+    });
+  }
+
   incrementUnreadCount(chatId: number): void {
     this.chatListSignal.update(list =>
       list.map(chat => chat.chat_id === chatId ? { ...chat, unread_count: chat.unread_count + 1 } : chat)

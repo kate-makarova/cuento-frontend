@@ -1,4 +1,4 @@
-import {Component, effect, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, effect, ElementRef, inject, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {User} from '../models/User';
 import {DirectChat, DirectChatListItem, DirectChatParticipant} from '../models/DirectChat';
 import {DirectChatService} from '../services/direct-chat.service';
@@ -70,6 +70,13 @@ export class DirectChatComponent implements OnInit, OnDestroy {
   }
 
   chatList = this.directChatService.chatList;
+  chatSearchTerm = signal('');
+  visibleChats = computed(() => {
+    const term = this.chatSearchTerm().trim().toLocaleLowerCase();
+    const list = this.chatList();
+    return term ? list.filter(c => c.username.toLocaleLowerCase().includes(term)) : list;
+  });
+  noChatSearchResults = computed(() => this.chatList().length > 0 && this.visibleChats().length === 0);
   currentChat = this.directChatService.currentChat;
   messages = this.directChatService.messages;
   isLoadingOlder = this.directChatService.isLoadingOlder;
@@ -118,6 +125,7 @@ export class DirectChatComponent implements OnInit, OnDestroy {
     document.addEventListener('visibilitychange', this.visibilityHandler);
 
     this.dmSub = this.notificationService.directMessageCreated$.subscribe(event => {
+      this.directChatService.moveChatToTopOnMessage(event.data);
       const openChatId = this.directChatService.currentChat()?.chat_id;
       if (openChatId === event.data.chat_id) {
         this.directChatService.appendNewMessage(event.data);
@@ -162,7 +170,8 @@ export class DirectChatComponent implements OnInit, OnDestroy {
           user_id: user.id,
           username: user.username,
           unread_count: 0,
-          chat_blocked_since_date: null
+          chat_blocked_since_date: null,
+          last_message_date_localized: null
         });
         this.newChatTerm = '';
         this.selectedNewChatUser = null;
