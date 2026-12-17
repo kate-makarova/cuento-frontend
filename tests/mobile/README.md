@@ -17,7 +17,8 @@ Projects: `pixel-7` (Chromium), `iphone-13` (WebKit), `narrow-360` (Chromium, 36
 - Overlays on existing records need ids, else skipped:
   `E2E_EPISODE_TOPIC_ID` (a scene's topic id), `E2E_FACTION_ID`, `E2E_CHRONOLOGY_ID`.
 - Reaction tests need `E2E_TOPIC_ID`: a topic the test user can read, with a post by someone else
-  and at least 28 active reactions (each phone and test uses its own reactions; all are removed afterwards).
+  and at least 28 active reactions (each phone and test uses its own reactions; all are removed afterwards). The
+  reaction tests of the three phones run one at a time (a lock in `test-results/`), the rest stays parallel.
 
 ## Rules
 

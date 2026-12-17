@@ -1,4 +1,6 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test, TestInfo } from '@playwright/test';
+import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { requireId } from './helpers/session';
 import { expectInViewport, expectNothingSticksOut, expectTappable, scrollToScreenCenter } from './helpers/viewport';
 
@@ -6,7 +8,34 @@ import { expectInViewport, expectNothingSticksOut, expectTappable, scrollToScree
 // E2E_TOPIC_ID: a topic the test user can read, with a post by someone else and active reactions.
 // Projects share one test user and one topic, so each project uses its own slice of the reactions,
 // and the tests in this file run one after another (a failure does not skip the rest).
+// Across projects, each test also holds a lock while it runs: another phone adding or removing its
+// chips on the same post reflows it by hundreds of pixels in the narrow post column, which moves the
+// "+" off screen and closes an open picker.
 test.describe.configure({ mode: 'default' });
+
+const lockPath = (testInfo: TestInfo) => join(testInfo.project.outputDir, 'reactions-topic.lock');
+const STALE_LOCK_MS = 60_000; // left behind by a crashed worker
+
+async function lockTopic(testInfo: TestInfo): Promise<void> {
+  const lock = lockPath(testInfo);
+  mkdirSync(testInfo.project.outputDir, { recursive: true });
+  for (;;) {
+    try {
+      mkdirSync(lock); // atomic: fails with EEXIST while another worker holds it
+      return;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+    try {
+      if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { recursive: true, force: true });
+    } catch { /* released meanwhile */ }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
+test.beforeEach(async ({}, testInfo) => {
+  await lockTopic(testInfo);
+});
 
 // Each project and each test reacts with its own reactions, so no two tests can add or remove the same one.
 const PROJECT_OFFSET: Record<string, number> = { 'pixel-7': 0, 'iphone-13': 10, 'narrow-360': 20 };
@@ -50,9 +79,13 @@ async function react(page: Page, topicId: string, count: number, offset: number,
 // The chip of one reaction, found by its image: other projects' tests react to the same post.
 const chipFor = (page: Page, url: string) => page.locator(`.reaction-chip:has(img[src="/reactions/${url}"])`);
 
-test.afterEach(async ({ page }) => {
-  for (const item of added.splice(0)) {
-    await api(page, 'post-reaction/delete', item);
+test.afterEach(async ({ page }, testInfo) => {
+  try {
+    for (const item of added.splice(0)) {
+      await api(page, 'post-reaction/delete', item);
+    }
+  } finally {
+    rmSync(lockPath(testInfo), { recursive: true, force: true });
   }
 });
 
