@@ -1,10 +1,10 @@
 @if(character != null) {
 <div class="character-sheet-header">
-  <div class="character-sheet-avatar">
-    @if (character.avatar) {
+  @if (character.avatar) {
+    <div class="character-sheet-avatar">
       <img [src]="character.avatar" [alt]="character.name">
-    }
-  </div>
+    </div>
+  }
   <div class="character-sheet-info">
     <div class="character-name-row">
       <h2>{{ character.name }}</h2>

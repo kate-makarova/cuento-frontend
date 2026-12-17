@@ -62,6 +62,20 @@ describe('CharacterSheetHeaderComponent', () => {
     expect(compiled.querySelector('h2')?.textContent).toContain('Test Character');
   });
 
+  it('should show the avatar column with the image when the character has an avatar', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.character-sheet-avatar img')?.getAttribute('src')).toBe('avatar.png');
+  });
+
+  it('should leave out the avatar column when the character has no avatar', () => {
+    fixture = TestBed.createComponent(CharacterSheetHeaderComponent);
+    fixture.componentInstance.character = { ...mockCharacter, avatar: '' };
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.character-sheet-avatar')).toBeNull();
+    expect(compiled.querySelector('h2')?.textContent).toContain('Test Character');
+  });
+
   it('should display factions', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Faction A');
