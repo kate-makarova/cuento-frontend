@@ -1,5 +1,5 @@
 // Mobile readability capture: opens each page on three phones, saves screenshots and layout metrics.
-// Used by the mobile-readability agent (.claude/agents/mobile-readability.md); it judges the output.
+// Used by the mobile-readability agent (agents/mobile-readability.md in the claude repo); it judges the output.
 //
 //   node tests/mobile/readability/capture.mjs --out <dir> [--base http://localhost:4200]
 //        [--state playwright/.auth/mobile-user.json | --guest] [--probe <css selector>]...

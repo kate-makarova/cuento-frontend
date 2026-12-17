@@ -31,6 +31,6 @@ Projects: `pixel-7` (Chromium), `iphone-13` (WebKit), `narrow-360` (Chromium, 36
 
 `readability/capture.mjs` renders whole pages on the same three phones and records screenshots and layout
 metrics (overflow, cut-off text, narrow columns, text sizes, tap targets) for the `mobile-readability` agent
-(`.claude/agents/mobile-readability.md`), which judges each page as readable or needing mobile adaptation.
+(`agents/mobile-readability.md` in the `claude` repo), which judges each page as readable or needing mobile adaptation.
 Run it directly with `node tests/mobile/readability/capture.mjs --out <dir> name=/route ...`; output goes
 under `test-results/`. It does not run with `npm run test:mobile`.
