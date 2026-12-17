@@ -4094,3 +4094,96 @@ app-number-field-display:host {
   justify-content: flex-end;
   margin-top: 20px;
 }
+
+/* ==========================================================================
+   Phone layout for the character sheet, character page and posts
+   Kept as one block at the end of the file so it wins over the rules above.
+   custom_style.css loads after this file and repeats some of these selectors,
+   so the post rules here are one step more specific than the theme's.
+   ========================================================================== */
+
+/* The fields column may shrink below its longest word instead of pushing out of the card. */
+.character-sheet-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 600px) {
+
+  /* Character sheet header: avatar above the fields, fields full width. */
+  .character-sheet-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .character-sheet-avatar {
+    width: 150px;
+    max-width: 100%;
+    align-self: center;
+  }
+
+  .character-name-row {
+    flex-wrap: wrap;
+  }
+
+  /* Character page scenes table: one block per scene, characters and last post under the name. */
+  #pun-character .main table,
+  #pun-character .main tbody,
+  #pun-character .main tr,
+  #pun-character .main td {
+    display: block;
+    width: auto;
+  }
+
+  #pun-character .main thead {
+    display: none;
+  }
+
+  #pun-character .main td.tc2,
+  #pun-character .main td.tcr {
+    text-align: left;
+    font-size: 0.9em;
+    padding-top: 0;
+  }
+
+  /* The category table rule right-aligns .tc2 with !important and indents it by 30%. */
+  #pun-character .main .category td.tc2 {
+    display: block;
+    text-align: left !important;
+    padding-left: 1em !important;
+    padding-right: 1em !important;
+  }
+
+  /* Room kept for a forum icon, which this table does not have. */
+  #pun-character .main td div.tclcon {
+    margin-left: 0;
+  }
+
+  #pun #pun-character.punbb .main tbody tr td:not(:last-child) {
+    border-bottom: none !important;
+  }
+
+  /* Posts: author block above the post text. */
+  .punbb .post .post-main {
+    flex-direction: column;
+  }
+
+  .punbb .post .post-main .post-author {
+    float: none;
+    width: auto;
+    flex: none;
+    margin-top: 0;
+    border-right: none;
+    padding-right: 0;
+  }
+
+  .punbb .post .post-body {
+    margin-left: 0;
+    border-left-width: 0;
+  }
+
+  /* Post date: more specific than the theme's ".punbb .post h3 span" margins in both stylesheets. */
+  .punbb .post h3 span.post-meta {
+    margin-left: 0;
+  }
+}
